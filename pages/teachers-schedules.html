@@ -494,6 +494,7 @@
             if (actionType === 'close') {
                 const slotSet = new Set(currentTeacherClosedSlots);
                 dateKeys.forEach(dateKey => {
+                    if (isPastDateKey(dateKey)) return;
                     SCHEDULE_HOURS.forEach(hour => {
                         slotSet.add(`${dateKey}_${normalizeTime(hour)}`);
                     });
@@ -502,6 +503,7 @@
             } else {
                 const removeSet = new Set();
                 dateKeys.forEach(dateKey => {
+                    if (isPastDateKey(dateKey)) return;
                     SCHEDULE_HOURS.forEach(hour => {
                         removeSet.add(`${dateKey}_${normalizeTime(hour)}`);
                     });
@@ -603,6 +605,14 @@
             });
         }
 
+        function getTodayManilaKey() {
+            return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+        }
+
+        function isPastDateKey(dateKey) {
+            return String(dateKey) < getTodayManilaKey();
+        }
+
         function isSlotClosed(dateKey, hourStr) {
             const targetTime = normalizeTime(hourStr);
             const slotKey = `${dateKey}_${targetTime}`;
@@ -660,6 +670,13 @@
                                     <button onclick="adminCancelBooking(${sessionId})" class="btn btn-xs btn-outline btn-error font-bold text-[9px] px-2 py-0.5 h-auto min-h-0 shadow-xs">Cancel Class</button>
                                 </div>
                             </td>`;
+                    } else if (isPastDateKey(dateKey)) {
+                        html += `
+                            <td class="border-r border-base-300 p-1.5 bg-base-200/80 text-base-content/45 opacity-70 cursor-not-allowed select-none align-middle" title="Past date - locked">
+                                <div class="flex flex-col items-center justify-center py-1 px-1">
+                                    <span class="text-[10px] font-bold text-base-content/45">Past Date</span>
+                                </div>
+                            </td>`;
                     } else if (closed) {
                         html += `
                             <td class="border-r border-base-300 p-1.5 bg-warning/30 align-middle">
@@ -706,6 +723,14 @@
                                 <span class="font-bold text-sm text-base-content ml-3">Booked with ${studentName}</span>
                             </div>
                             <button onclick="adminCancelBooking(${sessionId})" class="btn btn-sm btn-error font-bold text-white shadow-xs">Cancel Class</button>
+                        </div>`;
+                } else if (isPastDateKey(dateKey)) {
+                    html += `
+                        <div class="flex justify-between items-center bg-base-200/80 text-base-content/45 opacity-70 cursor-not-allowed select-none p-4 rounded-2xl border border-base-300 shadow-xs">
+                            <div>
+                                <span class="badge badge-ghost font-bold text-base-content/50 px-3 py-1.5 rounded-lg text-xs">${hour}</span>
+                                <span class="font-bold text-sm text-base-content/50 ml-3">Past Date (Locked)</span>
+                            </div>
                         </div>`;
                 } else if (closed) {
                     html += `
@@ -756,9 +781,10 @@
                     const formattedMonth = String(month + 1).padStart(2, '0');
                     const formattedDay = String(dayCount).padStart(2, '0');
                     const dateKey = `${year}-${formattedMonth}-${formattedDay}`;
+                    const isPast = isPastDateKey(dateKey);
                     
                     html += `
-                        <td class="border border-base-300 h-28 align-top p-3 hover:bg-primary/5 cursor-pointer transition-all" onclick="selectMonthDay('${dateKey}')">
+                        <td class="border border-base-300 h-28 align-top p-3 cursor-pointer transition-all ${isPast ? 'bg-base-200/80 text-base-content/45 opacity-70 hover:bg-base-200' : 'hover:bg-primary/5'}" onclick="selectMonthDay('${dateKey}')">
                             <div class="font-bold text-sm text-base-content">${dayCount}</div>
                             <div class="mt-3 text-[11px] text-primary font-bold">Click to view hours</div>
                         </td>`;
@@ -778,6 +804,10 @@
         }
 
         async function adminToggleSlot(dateKey, hourStr, actionType) {
+            if (isPastDateKey(dateKey)) {
+                showToast("Past dates are locked and cannot be opened or closed.", "error");
+                return;
+            }
             const targetTime = normalizeTime(hourStr);
             const slotKey = `${dateKey}_${targetTime}`;
 

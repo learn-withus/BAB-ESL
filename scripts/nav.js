@@ -144,6 +144,7 @@ function loadNavbar() {
         navHTML += buildLink(pathToRoot + "index.html", "index.html", "fa-solid fa-house", "Dashboard", "Dashboard");
         navHTML += buildLink(pathToRoot + "pages/my-schedule.html", "my-schedule.html", "fa-solid fa-calendar-days", "My Schedule", "My Schedule");
         navHTML += buildLink(pathToRoot + "pages/book-menu.html", "book-menu.html", "fa-solid fa-book", "Books", "Books");
+        navHTML += buildLink(pathToRoot + "pages/lesson-history.html", "lesson-history.html", "fa-solid fa-history", "Lesson history", "Lesson history");
     } else if (userRole === "3") {
         navHTML += buildLink(pathToRoot + "admin-dashboard.html", "admin-dashboard.html", "fa-solid fa-house", "Dashboard", "Dashboard");
         navHTML += buildLink(pathToRoot + "pages/teachers-schedules.html", "teachers-schedules.html", "fa-solid fa-calendar-check", "Teachers", "Teachers");

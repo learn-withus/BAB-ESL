@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BAB - ESL | Lesson History</title>
+    <link rel="icon" type="image/png" href="../images/favicon.png">
+    <script>
+        (function () {
+            const role = String(localStorage.getItem('userRole') || localStorage.getItem('role') || '').trim();
+            if (localStorage.getItem('isLoggedIn') !== 'true' || role !== '2') {
+                document.documentElement.style.display = 'none';
+                window.location.replace(role === '3' ? '../admin-dashboard.html' : (role === '1' ? '../user-dashboard.html' : '../login.html'));
+            }
+        })();
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.15); border-radius: 99px; }
+        .drawer, .drawer-side, .drawer-side > .menu, .drawer-content { overflow: visible !important; }
+    </style>
+</head>
+<body class="bg-base-200 min-h-screen font-sans">
+
+    <div class="drawer lg:drawer-open">
+        <input id="main-drawer" type="checkbox" class="drawer-toggle" />
+
+        <div class="drawer-content flex flex-col min-h-screen w-full">
+            <header class="sticky top-0 z-40 w-full backdrop-blur-md bg-base-100/85 border-b border-base-300/80 transition-all duration-300 shadow-xs">
+                <div id="topnav-placeholder" class="w-full"></div>
+            </header>
+
+            <div class="p-4 sm:p-6 lg:p-8 flex-1 flex flex-col gap-6 max-w-full w-full">
+
+                <div class="card bg-base-100 p-6 shadow-sm border border-base-300 rounded-3xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
+                    <div class="absolute -right-10 -bottom-10 w-48 h-48 bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
+
+                    <div class="flex items-center gap-4 z-10">
+                        <span class="flex items-center justify-center w-14 h-14 bg-primary/10 text-primary rounded-2xl text-2xl shadow-xs border border-primary/20">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                        </span>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="badge badge-primary badge-sm font-bold text-white px-2.5 py-1">Records</span>
+                            </div>
+                            <h1 class="text-2xl sm:text-3xl font-extrabold text-base-content tracking-tight mt-1">Lesson History</h1>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 z-10">
+                        <button onclick="fetchLessonHistory()" class="btn btn-sm btn-ghost bg-base-100 border border-base-300 rounded-xl text-xs font-bold gap-2 shadow-xs hover:bg-base-200">
+                            <i class="fa-solid fa-rotate-right text-primary"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="card bg-base-100 p-5 border border-base-300 rounded-2xl shadow-xs flex flex-row items-center gap-4">
+                        <div class="w-11 h-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-layer-group"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-semibold text-base-content/60">Total Past Lessons</div>
+                            <div id="stat-total-lessons" class="text-xl font-extrabold text-base-content">0</div>
+                        </div>
+                    </div>
+
+                    <div class="card bg-base-100 p-5 border border-base-300 rounded-2xl shadow-xs flex flex-row items-center gap-4">
+                        <div class="w-11 h-11 rounded-xl bg-success/10 text-success flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-users"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-semibold text-base-content/60">Unique Students</div>
+                            <div id="stat-unique-students" class="text-xl font-extrabold text-base-content">0</div>
+                        </div>
+                    </div>
+
+                    <div class="card bg-base-100 p-5 border border-base-300 rounded-2xl shadow-xs flex flex-row items-center gap-4">
+                        <div class="w-11 h-11 rounded-xl bg-info/10 text-info flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-calendar-check"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-semibold text-base-content/60">This Month</div>
+                            <div id="stat-month-lessons" class="text-xl font-extrabold text-base-content">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card bg-base-100 shadow-xs border border-base-300 rounded-3xl overflow-hidden p-5 space-y-4">
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                        <div class="relative w-full sm:w-72">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-base-content/50"></i>
+                            <input type="text" id="history-search-input" oninput="applyHistoryFilters()" placeholder="Search student or lesson..." class="input input-bordered input-sm w-full pl-9 bg-base-100 rounded-xl text-xs focus:outline-none focus:border-primary">
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="date" id="history-date-filter" onchange="applyHistoryFilters()" class="input input-bordered input-sm rounded-xl text-xs bg-base-100">
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto custom-scroll rounded-2xl border border-base-300">
+                        <table class="table table-zebra w-full text-xs sm:text-sm">
+                            <thead>
+                                <tr class="bg-base-200 text-base-content uppercase text-xs font-extrabold">
+                                    <th class="py-3.5">Date</th>
+                                    <th class="py-3.5">Time (PST)</th>
+                                    <th class="py-3.5">Student</th>
+                                    <th class="py-3.5">Lesson / Topic</th>
+                                    <th class="py-3.5">Status</th>
+                                    <th class="py-3.5 text-right">Details</th>
+                                </tr>
+                            </thead>
+                            <tbody id="lesson-history-tbody">
+                                <tr>
+                                    <td colspan="6" class="text-center py-12 text-base-content/50 italic">
+                                        <i class="fa-solid fa-circle-notch fa-spin text-primary text-xl mb-2 block"></i>
+                                        Loading lesson history...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="drawer-side z-[9999] overflow-visible">
+            <label for="main-drawer" aria-label="close sidebar" class="drawer-overlay"></label>
+            <div id="navbar-placeholder" class="menu p-4 w-64 lg:w-20 min-h-full bg-base-100 text-base-content border-r border-base-300 flex flex-col gap-2 overflow-visible">
+            </div>
+        </div>
+    </div>
+
+    <dialog id="lesson-detail-modal" class="modal backdrop-blur-xs z-[999]">
+        <div class="modal-box p-6 rounded-3xl border border-base-300 shadow-2xl max-w-md space-y-4">
+            <div class="flex justify-between items-center pb-3 border-b border-base-200">
+                <h3 class="font-extrabold text-base text-base-content flex items-center gap-2">
+                    <i class="fa-solid fa-book-open text-primary"></i> Lesson Record Details
+                </h3>
+                <form method="dialog">
+                    <button class="btn btn-xs btn-circle btn-ghost text-error">✕</button>
+                </form>
+            </div>
+            <div id="lesson-detail-body" class="space-y-3 text-xs"></div>
+            <div class="modal-action pt-2">
+                <form method="dialog">
+                    <button class="btn btn-sm btn-primary rounded-xl text-white font-bold px-6">Close</button>
+                </form>
+            </div>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>close</button></form>
+    </dialog>
+
+    <div id="toast-container" class="toast toast-end toast-bottom z-[9999]"></div>
+
+    <script src="../scripts/nav.js"></script>
+    <script src="../scripts/topnav.js"></script>
+    <script>
+        const API_URL = "https://script.google.com/macros/s/AKfycbwhI1B0aGzDzwthu23R-F_c_Zqb1GEFSUHRMXrP1JFX03D7fxIntTB5-g5cpf__pHtW/exec";
+        const LESSON_HISTORY_GID = "75445904";
+        let teacherHistoryList = [];
+        let filteredHistoryList = [];
+
+        function getTodayManilaKey() {
+            return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+        }
+
+        function parseLocalDateKey(dateInput) {
+            if (!dateInput) return "";
+            let str = String(dateInput).trim();
+            if (str.includes('T')) str = str.split('T')[0];
+            const parts = str.split(/[-/]/);
+            if (parts.length === 3) {
+                if (parts[0].length === 4) return `${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
+                return `${parts[2]}-${parts[0].padStart(2, '0')}-${parts[1].padStart(2, '0')}`;
+            }
+            const d = new Date(str);
+            if (!isNaN(d.getTime())) return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+            return str;
+        }
+
+        function normalizeTime(timeStr) {
+            if (!timeStr) return "";
+            let raw = String(timeStr).toUpperCase().trim();
+            if (/^\d{2}:\d{2}/.test(raw) && !raw.includes('AM') && !raw.includes('PM')) {
+                const parts = raw.split(':');
+                let h = parseInt(parts[0], 10);
+                const m = parts[1];
+                const ampm = h >= 12 ? 'PM' : 'AM';
+                h = h % 12 || 12;
+                return `${String(h).padStart(2, '0')}:${m} ${ampm}`;
+            }
+            const match = raw.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/);
+            if (match) return `${match[1].padStart(2, '0')}:${match[2]} ${match[3]}`;
+            return raw;
+        }
+
+        function getCurrentTeacherName() {
+            let name = String(localStorage.getItem('teacherName') || localStorage.getItem('username') || localStorage.getItem('name') || "").toLowerCase().trim();
+            if (name.startsWith('teacher ')) name = name.substring(8).trim();
+            return name;
+        }
+
+        function fetchLessonHistory() {
+            const tbody = document.getElementById('lesson-history-tbody');
+            if (tbody) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="text-center py-12 text-base-content/50 italic">
+                            <i class="fa-solid fa-circle-notch fa-spin text-primary text-xl mb-2 block"></i>
+                            Loading lesson history...
+                        </td>
+                    </tr>`;
+            }
+
+            const cbName = 'lesson_hist_cb_' + Math.round(Math.random() * 1000000);
+            window[cbName] = function(data) {
+                const sessions = Array.isArray(data) ? data : (data && Array.isArray(data.records) ? data.records : []);
+                const currentTeacher = getCurrentTeacherName();
+
+                teacherHistoryList = sessions
+                    .filter(s => {
+                        let t = String(s.teacher || s.Teacher || "").toLowerCase().trim();
+                        if (t.startsWith('teacher ')) t = t.substring(8).trim();
+                        return !currentTeacher || !t || t === currentTeacher || t.includes(currentTeacher) || currentTeacher.includes(t);
+                    })
+                    .map(s => ({
+                        id: s.id || '',
+                        dateKey: parseLocalDateKey(s.date || s.sessionDate || s.Date || s.completedAt || ""),
+                        time: normalizeTime(s.time || s.sessionTime || s.Time || ""),
+                        student: String(s.student || s.Student || "Student").trim(),
+                        teacher: String(s.teacher || s.Teacher || "Teacher").trim(),
+                        lesson: String(s.lesson || s.Lesson || "ESL Session").trim(),
+                        status: String(s.status || s.Status || "Completed").trim(),
+                        link: String(s.link || s.meetLink || s.Link || "").trim(),
+                        notes: String(s.notes || s.feedback || "").trim()
+                    }))
+                    .sort((a, b) => (b.dateKey + b.time).localeCompare(a.dateKey + a.time));
+
+                updateStats();
+                applyHistoryFilters();
+                if (script.parentNode) document.body.removeChild(script);
+                delete window[cbName];
+            };
+
+            const script = document.createElement('script');
+            script.src = `${API_URL}?action=getLessonHistory&gid=${LESSON_HISTORY_GID}&callback=${cbName}&_cb=${Date.now()}`;
+            script.onerror = function() {
+                if (tbody) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="text-center py-10 text-error font-semibold">Failed to load lesson history. Please try Refresh.</td></tr>`;
+                }
+                if (script.parentNode) document.body.removeChild(script);
+                delete window[cbName];
+            };
+            document.body.appendChild(script);
+        }
+
+        function updateStats() {
+            const totalEl = document.getElementById('stat-total-lessons');
+            const studentsEl = document.getElementById('stat-unique-students');
+            const monthEl = document.getElementById('stat-month-lessons');
+
+            const currentMonthPrefix = getTodayManilaKey().slice(0, 7);
+            const uniqueStudents = new Set(teacherHistoryList.map(item => item.student.toLowerCase()));
+            const thisMonthCount = teacherHistoryList.filter(item => item.dateKey.startsWith(currentMonthPrefix)).length;
+
+            if (totalEl) totalEl.textContent = teacherHistoryList.length;
+            if (studentsEl) studentsEl.textContent = uniqueStudents.size;
+            if (monthEl) monthEl.textContent = thisMonthCount;
+        }
+
+        function applyHistoryFilters() {
+            const query = (document.getElementById('history-search-input')?.value || "").toLowerCase().trim();
+            const dateFilter = document.getElementById('history-date-filter')?.value || "";
+
+            filteredHistoryList = teacherHistoryList.filter(item => {
+                const matchesQuery = !query || item.student.toLowerCase().includes(query) || item.lesson.toLowerCase().includes(query);
+                const matchesDate = !dateFilter || item.dateKey === dateFilter;
+                return matchesQuery && matchesDate;
+            });
+
+            renderHistoryTable();
+        }
+
+        function clearHistoryFilters() {
+            const searchInput = document.getElementById('history-search-input');
+            const dateInput = document.getElementById('history-date-filter');
+            if (searchInput) searchInput.value = "";
+            if (dateInput) dateInput.value = "";
+            applyHistoryFilters();
+        }
+
+        function renderHistoryTable() {
+            const tbody = document.getElementById('lesson-history-tbody');
+            if (!tbody) return;
+
+            if (filteredHistoryList.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="text-center py-12 text-base-content/50 font-medium">
+                            No completed lesson records found.
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filteredHistoryList.map((item, idx) => `
+                <tr class="hover">
+                    <td class="font-bold whitespace-nowrap">${item.dateKey || '-'}</td>
+                    <td class="whitespace-nowrap">${item.time || '-'}</td>
+                    <td class="font-semibold">${item.student}</td>
+                    <td>${item.lesson}</td>
+                    <td>
+                        <span class="badge badge-success badge-sm font-bold text-white px-2.5 py-2">${item.status || 'Completed'}</span>
+                    </td>
+                    <td class="text-right">
+                        <button onclick="openLessonDetail(${idx})" class="btn btn-xs btn-outline btn-primary rounded-lg font-bold">View</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openLessonDetail(index) {
+            const item = filteredHistoryList[index];
+            if (!item) return;
+
+            const body = document.getElementById('lesson-detail-body');
+            body.innerHTML = `
+                <div class="bg-base-200/50 p-4 rounded-2xl border border-base-200 space-y-2">
+                    <div class="flex justify-between"><span class="text-base-content/60 font-semibold">Student:</span><span class="font-bold">${item.student}</span></div>
+                    <div class="flex justify-between"><span class="text-base-content/60 font-semibold">Teacher:</span><span class="font-bold">${item.teacher}</span></div>
+                    <div class="flex justify-between"><span class="text-base-content/60 font-semibold">Date:</span><span class="font-bold">${item.dateKey || '-'}</span></div>
+                    <div class="flex justify-between"><span class="text-base-content/60 font-semibold">Time (PST):</span><span class="font-bold">${item.time || '-'}</span></div>
+                    <div class="flex justify-between"><span class="text-base-content/60 font-semibold">Lesson:</span><span class="font-bold">${item.lesson}</span></div>
+                    <div class="flex justify-between"><span class="text-base-content/60 font-semibold">Status:</span><span class="badge badge-success badge-xs text-white font-bold">${item.status}</span></div>
+                </div>
+                ${item.notes ? `<div class="bg-base-200/40 p-3.5 rounded-2xl border border-base-200"><div class="font-bold mb-1 text-base-content/70">Notes</div><p class="text-base-content/85 whitespace-pre-line">${item.notes}</p></div>` : ''}
+            `;
+            document.getElementById('lesson-detail-modal').showModal();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchLessonHistory();
+        });
+    </script>

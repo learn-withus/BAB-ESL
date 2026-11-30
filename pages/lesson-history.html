@@ -94,14 +94,35 @@
                 </div>
 
                 <div class="card bg-base-100 shadow-xs border border-base-300 rounded-3xl overflow-hidden p-5 space-y-4">
-                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                        <div class="relative w-full sm:w-72">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-base-content/50"></i>
-                            <input type="text" id="history-search-input" oninput="applyHistoryFilters()" placeholder="Search student or lesson..." class="input input-bordered input-sm w-full pl-9 bg-base-100 rounded-xl text-xs focus:outline-none focus:border-primary">
+                    <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-wrap">
+                            <div class="relative w-full sm:w-72">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-base-content/50"></i>
+                                <input type="text" id="history-search-input" oninput="applyHistoryFilters()" placeholder="Search student or lesson..." class="input input-bordered input-sm w-full pl-9 bg-base-100 rounded-xl text-xs focus:outline-none focus:border-primary">
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                <select id="history-month-preset" onchange="handleMonthPresetChange()" class="select select-bordered select-sm rounded-xl text-xs bg-base-100 font-semibold">
+                                    <option value="all">All Months</option>
+                                    <option value="current">This Month</option>
+                                </select>
+                                <input type="month" id="history-month-filter" onchange="applyHistoryFilters()" class="input input-bordered input-sm rounded-xl text-xs bg-base-100" title="Filter by month">
+                            </div>
+
+                            <input type="date" id="history-date-filter" onchange="applyHistoryFilters()" class="input input-bordered input-sm rounded-xl text-xs bg-base-100" title="Filter by exact date">
+
+                            <button type="button" onclick="clearHistoryFilters()" class="btn btn-xs sm:btn-sm btn-ghost border border-base-300 rounded-xl text-xs font-semibold">
+                                Clear
+                            </button>
                         </div>
 
-                        <div class="flex flex-wrap items-center gap-2">
-                            <input type="date" id="history-date-filter" onchange="applyHistoryFilters()" class="input input-bordered input-sm rounded-xl text-xs bg-base-100">
+                        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-3">
+                            <div id="history-results-counter" class="text-xs font-bold text-base-content/75 bg-base-200 px-3 py-1.5 rounded-xl border border-base-300">
+                                Showing 0 results
+                            </div>
+                            <button type="button" id="view-all-btn" onclick="toggleViewAllData()" class="btn btn-sm btn-outline btn-primary rounded-xl text-xs font-bold gap-1.5">
+                                <i class="fa-solid fa-table-cells"></i> View All Data
+                            </button>
                         </div>
                     </div>
 
@@ -126,6 +147,20 @@
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+
+                    <div id="pagination-bar" class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+                        <div id="pagination-page-info" class="text-xs font-semibold text-base-content/65">
+                            Page 1 of 1 (10 per page)
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="prev-page-btn" onclick="changeHistoryPage(-1)" class="btn btn-sm btn-outline rounded-xl text-xs font-bold gap-1.5" disabled>
+                                <i class="fa-solid fa-chevron-left"></i> Previous
+                            </button>
+                            <button type="button" id="next-page-btn" onclick="changeHistoryPage(1)" class="btn btn-sm btn-outline rounded-xl text-xs font-bold gap-1.5" disabled>
+                                Next <i class="fa-solid fa-chevron-right"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -166,11 +201,19 @@
     <script>
         const API_URL = "https://script.google.com/macros/s/AKfycbwhI1B0aGzDzwthu23R-F_c_Zqb1GEFSUHRMXrP1JFX03D7fxIntTB5-g5cpf__pHtW/exec";
         const LESSON_HISTORY_GID = "75445904";
+        const PAGE_SIZE = 10;
+
         let teacherHistoryList = [];
         let filteredHistoryList = [];
+        let currentPage = 1;
+        let showAllRecords = false;
 
         function getTodayManilaKey() {
             return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+        }
+
+        function getCurrentMonthPrefix() {
+            return getTodayManilaKey().slice(0, 7);
         }
 
         function parseLocalDateKey(dateInput) {
@@ -268,7 +311,7 @@
             const studentsEl = document.getElementById('stat-unique-students');
             const monthEl = document.getElementById('stat-month-lessons');
 
-            const currentMonthPrefix = getTodayManilaKey().slice(0, 7);
+            const currentMonthPrefix = getCurrentMonthPrefix();
             const uniqueStudents = new Set(teacherHistoryList.map(item => item.student.toLowerCase()));
             const thisMonthCount = teacherHistoryList.filter(item => item.dateKey.startsWith(currentMonthPrefix)).length;
 
@@ -277,32 +320,138 @@
             if (monthEl) monthEl.textContent = thisMonthCount;
         }
 
+        function handleMonthPresetChange() {
+            const preset = document.getElementById('history-month-preset')?.value || "all";
+            const monthInput = document.getElementById('history-month-filter');
+
+            if (preset === "current") {
+                if (monthInput) monthInput.value = getCurrentMonthPrefix();
+            } else if (preset === "all") {
+                if (monthInput) monthInput.value = "";
+            }
+            applyHistoryFilters();
+        }
+
         function applyHistoryFilters() {
             const query = (document.getElementById('history-search-input')?.value || "").toLowerCase().trim();
             const dateFilter = document.getElementById('history-date-filter')?.value || "";
+            const monthInput = document.getElementById('history-month-filter');
+            const presetSelect = document.getElementById('history-month-preset');
+
+            const monthFilter = monthInput?.value || "";
+            const currentMonthPrefix = getCurrentMonthPrefix();
+
+            if (presetSelect) {
+                if (!monthFilter) {
+                    presetSelect.value = "all";
+                } else if (monthFilter === currentMonthPrefix) {
+                    presetSelect.value = "current";
+                }
+            }
 
             filteredHistoryList = teacherHistoryList.filter(item => {
                 const matchesQuery = !query || item.student.toLowerCase().includes(query) || item.lesson.toLowerCase().includes(query);
                 const matchesDate = !dateFilter || item.dateKey === dateFilter;
-                return matchesQuery && matchesDate;
+                const matchesMonth = !monthFilter || item.dateKey.startsWith(monthFilter);
+                return matchesQuery && matchesDate && matchesMonth;
             });
 
+            currentPage = 1;
+            updateResultsCounter(query, monthFilter, dateFilter);
             renderHistoryTable();
+        }
+
+        function updateResultsCounter(query = "", monthFilter = "", dateFilter = "") {
+            const counterEl = document.getElementById('history-results-counter');
+            if (!counterEl) return;
+
+            const count = filteredHistoryList.length;
+            const label = count === 1 ? "result" : "results";
+            const activeParts = [];
+
+            if (query) activeParts.push(`"${query}"`);
+            if (monthFilter) activeParts.push(monthFilter === getCurrentMonthPrefix() ? `This Month (${monthFilter})` : `Month ${monthFilter}`);
+            if (dateFilter) activeParts.push(`Date ${dateFilter}`);
+
+            const filterSuffix = activeParts.length > 0 ? ` for ${activeParts.join(" · ")}` : "";
+            counterEl.innerHTML = `<i class="fa-solid fa-list-check text-primary mr-1.5"></i>${count} ${label}${filterSuffix}`;
         }
 
         function clearHistoryFilters() {
             const searchInput = document.getElementById('history-search-input');
             const dateInput = document.getElementById('history-date-filter');
+            const monthInput = document.getElementById('history-month-filter');
+            const presetSelect = document.getElementById('history-month-preset');
+
             if (searchInput) searchInput.value = "";
             if (dateInput) dateInput.value = "";
+            if (monthInput) monthInput.value = "";
+            if (presetSelect) presetSelect.value = "all";
             applyHistoryFilters();
+        }
+
+        function toggleViewAllData() {
+            showAllRecords = !showAllRecords;
+            currentPage = 1;
+
+            const btn = document.getElementById('view-all-btn');
+            if (btn) {
+                if (showAllRecords) {
+                    btn.className = "btn btn-sm btn-primary rounded-xl text-xs font-bold gap-1.5 text-white";
+                    btn.innerHTML = `<i class="fa-solid fa-table-list"></i> Show 10 Per Page`;
+                } else {
+                    btn.className = "btn btn-sm btn-outline btn-primary rounded-xl text-xs font-bold gap-1.5";
+                    btn.innerHTML = `<i class="fa-solid fa-table-cells"></i> View All Data`;
+                }
+            }
+
+            renderHistoryTable();
+        }
+
+        function changeHistoryPage(delta) {
+            const totalPages = Math.max(1, Math.ceil(filteredHistoryList.length / PAGE_SIZE));
+            const nextPage = currentPage + delta;
+            if (nextPage < 1 || nextPage > totalPages) return;
+            currentPage = nextPage;
+            renderHistoryTable();
+        }
+
+        function updatePaginationControls(totalItems, totalPages, startIdx, endIdx) {
+            const infoEl = document.getElementById('pagination-page-info');
+            const prevBtn = document.getElementById('prev-page-btn');
+            const nextBtn = document.getElementById('next-page-btn');
+            const paginationBar = document.getElementById('pagination-bar');
+
+            if (!infoEl || !prevBtn || !nextBtn) return;
+
+            if (totalItems === 0) {
+                infoEl.textContent = "Showing 0 of 0 records";
+                prevBtn.disabled = true;
+                nextBtn.disabled = true;
+                return;
+            }
+
+            if (showAllRecords) {
+                infoEl.textContent = `Showing all ${totalItems} records`;
+                prevBtn.disabled = true;
+                nextBtn.disabled = true;
+                if (paginationBar) paginationBar.classList.remove('hidden');
+                return;
+            }
+
+            infoEl.textContent = `Showing ${startIdx + 1}–${endIdx} of ${totalItems} (Page ${currentPage} of ${totalPages})`;
+            prevBtn.disabled = currentPage <= 1;
+            nextBtn.disabled = currentPage >= totalPages;
         }
 
         function renderHistoryTable() {
             const tbody = document.getElementById('lesson-history-tbody');
             if (!tbody) return;
 
-            if (filteredHistoryList.length === 0) {
+            const totalItems = filteredHistoryList.length;
+
+            if (totalItems === 0) {
+                updatePaginationControls(0, 1, 0, 0);
                 tbody.innerHTML = `
                     <tr>
                         <td colspan="6" class="text-center py-12 text-base-content/50 font-medium">
@@ -312,20 +461,32 @@
                 return;
             }
 
-            tbody.innerHTML = filteredHistoryList.map((item, idx) => `
-                <tr class="hover">
-                    <td class="font-bold whitespace-nowrap">${item.dateKey || '-'}</td>
-                    <td class="whitespace-nowrap">${item.time || '-'}</td>
-                    <td class="font-semibold">${item.student}</td>
-                    <td>${item.lesson}</td>
-                    <td>
-                        <span class="badge badge-success badge-sm font-bold text-white px-2.5 py-2">${item.status || 'Completed'}</span>
-                    </td>
-                    <td class="text-right">
-                        <button onclick="openLessonDetail(${idx})" class="btn btn-xs btn-outline btn-primary rounded-lg font-bold">View</button>
-                    </td>
-                </tr>
-            `).join('');
+            const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            const startIdx = showAllRecords ? 0 : (currentPage - 1) * PAGE_SIZE;
+            const endIdx = showAllRecords ? totalItems : Math.min(startIdx + PAGE_SIZE, totalItems);
+            const pageItems = filteredHistoryList.slice(startIdx, endIdx);
+
+            updatePaginationControls(totalItems, totalPages, startIdx, endIdx);
+
+            tbody.innerHTML = pageItems.map((item, idx) => {
+                const actualIdx = startIdx + idx;
+                return `
+                    <tr class="hover">
+                        <td class="font-bold whitespace-nowrap">${item.dateKey || '-'}</td>
+                        <td class="whitespace-nowrap">${item.time || '-'}</td>
+                        <td class="font-semibold">${item.student}</td>
+                        <td>${item.lesson}</td>
+                        <td>
+                            <span class="badge badge-success badge-sm font-bold text-white px-2.5 py-2">${item.status || 'Completed'}</span>
+                        </td>
+                        <td class="text-right">
+                            <button onclick="openLessonDetail(${actualIdx})" class="btn btn-xs btn-outline btn-primary rounded-lg font-bold">View</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
         }
 
         function openLessonDetail(index) {
@@ -351,3 +512,5 @@
             fetchLessonHistory();
         });
     </script>
+</body>
+</html>

@@ -283,6 +283,7 @@
             let affectedCount = 0;
 
             targetDates.forEach(dateKey => {
+                if (isPastDateKey(dateKey)) return;
                 SCHEDULE_HOURS.forEach(hour => {
                     const slotKey = `${dateKey}_${normalizeTime(hour)}`;
                     if (mode === 'reopen') {
@@ -499,6 +500,14 @@
             `;
         }
 
+        function getTodayManilaKey() {
+            return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+        }
+
+        function isPastDateKey(dateKey) {
+            return String(dateKey) < getTodayManilaKey();
+        }
+
         function isSlotClosed(dateKey, hourStr) {
             const targetTime = normalizeTime(hourStr);
             const slotKey = `${dateKey}_${targetTime}`;
@@ -506,6 +515,10 @@
         }
 
         async function toggleHourClosure(dateKey, hourStr) {
+            if (isPastDateKey(dateKey)) {
+                showToast("Past dates are locked and cannot be opened or closed.", "error");
+                return;
+            }
             let myName = getActiveTeacherName();
             const normHour = normalizeTime(hourStr);
             const slotKey = `${dateKey}_${normHour}`;
@@ -623,6 +636,12 @@
                             `;
                         });
                         html += `</td>`;
+                    } else if (isPastDateKey(dateKey)) {
+                        html += `
+                            <td class="border-r border-base-300 p-2 bg-base-200/80 text-base-content/45 opacity-70 cursor-not-allowed select-none align-middle" title="Past date - locked">
+                                <div class="text-[10px] font-bold text-base-content/45 mb-0.5">${dayLabel(d)} • ${hour}</div>
+                                <span class="text-xs font-bold text-base-content/45 block">Past Date</span>
+                            </td>`;
                     } else if (closed) {
                         html += `
                             <td class="border-r border-base-300 p-2 bg-warning/30 hover:bg-warning/40 cursor-pointer transition-all align-middle" onclick="toggleHourClosure('${dateKey}', '${hour}')" title="Click to Open Hour">
@@ -687,6 +706,15 @@
                             </div>
                         `;
                     });
+                } else if (isPastDateKey(dateKey)) {
+                    html += `
+                        <div class="flex justify-between items-center bg-base-200/80 text-base-content/45 opacity-70 cursor-not-allowed select-none p-4 rounded-2xl border border-base-300 shadow-xs">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="badge badge-ghost font-bold text-xs px-3 py-1.5 rounded-lg text-base-content/50"><i class="fa-regular fa-clock mr-1"></i> ${hour}</span>
+                                <span class="badge badge-ghost font-bold text-xs text-base-content/50">${dateFormatted}</span>
+                                <span class="font-bold text-sm text-base-content/50">Past Date</span>
+                            </div>
+                        </div>`;
                 } else if (closed) {
                     html += `
                         <div class="flex justify-between items-center bg-warning/20 p-4 rounded-2xl border border-warning/40 shadow-xs">
@@ -746,10 +774,11 @@
                 if (i >= firstDay && dayCount <= daysInMonth) {
                     const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayCount).padStart(2, '0')}`;
                     const isToday = todayKey === dateKey;
+                    const isPast = isPastDateKey(dateKey);
                     const daySessions = getDayBookings(dateKey);
 
                     html += `
-                        <td class="border border-base-300 h-24 align-top p-2 cursor-pointer transition-all ${isToday ? 'bg-primary/10 ring-2 ring-inset ring-primary/50 hover:bg-primary/15' : 'hover:bg-primary/5'}" onclick="currentDate = new Date('${dateKey}T00:00:00'); updateBulkActionButtonLabels(); changeView('day');">
+                        <td class="border border-base-300 h-24 align-top p-2 cursor-pointer transition-all ${isPast ? 'bg-base-200/80 text-base-content/45 opacity-70 hover:bg-base-200' : (isToday ? 'bg-primary/10 ring-2 ring-inset ring-primary/50 hover:bg-primary/15' : 'hover:bg-primary/5')}" onclick="currentDate = new Date('${dateKey}T00:00:00'); updateBulkActionButtonLabels(); changeView('day');">
                             <div class="flex items-center justify-between gap-1">
                                 <span class="inline-flex items-center justify-center min-w-6 h-6 px-1.5 rounded-full text-xs font-black ${isToday ? 'bg-primary text-primary-content shadow-xs' : 'text-base-content bg-base-200/80'}">${dayCount}</span>
                                 <span class="text-[10px] font-bold ${isToday ? 'text-primary font-black uppercase' : 'text-base-content/55'}">${isToday ? 'Today' : monthLabel.split(' ')[0]}</span>

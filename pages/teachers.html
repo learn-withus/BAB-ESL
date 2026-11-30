@@ -438,6 +438,14 @@
             });
         }
 
+        function getTodayManilaKey() {
+            return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+        }
+
+        function isPastDateKey(dateKey) {
+            return String(dateKey) < getTodayManilaKey();
+        }
+
         function isSlotClosed(teacherName, dateKey, hourStr) {
             let tName = teacherName.toLowerCase().trim();
             if (tName.startsWith('teacher ')) tName = tName.substring(8).trim();
@@ -620,6 +628,11 @@
                             <td class="border-r border-base-300 p-2.5 bg-error/10 cursor-not-allowed align-middle">
                                 <span class="badge badge-error badge-xs font-bold text-white px-3 py-2.5 shadow-xs"><i class="fa-solid fa-lock mr-1"></i> Booked</span>
                             </td>`;
+                    } else if (isPastDateKey(dateKey)) {
+                        html += `
+                            <td class="border-r border-base-300 p-2.5 bg-base-200/80 text-base-content/45 opacity-70 cursor-not-allowed select-none align-middle" title="Past date - locked">
+                                <span class="text-xs font-bold text-base-content/45 block">Past Date</span>
+                            </td>`;
                     } else if (closed) {
                         html += `
                             <td class="border-r border-base-300 p-2.5 bg-warning/30 cursor-not-allowed align-middle" title="Closed by Teacher for Bookings">
@@ -658,7 +671,7 @@
             });
 
             let remainingToday = hours.length - unavailableCount;
-            subtitleEl.innerHTML = `<span class="font-bold text-base-content">${formattedDay}</span> • <span class="text-success font-semibold">${remainingToday} remaining slots</span> available today.`;
+            subtitleEl.innerHTML = `<span class="font-bold text-base-content">${formattedDay}</span> • <span class="badge badge-primarytext-success font-semibold">${remainingToday} remaining slots</span> available today.`;
 
             let html = `<div class="p-4 space-y-3 max-w-4xl mx-auto w-full">`;
             hours.forEach(hour => {
@@ -673,6 +686,14 @@
                                 <span class="font-bold text-sm text-base-content ml-3">Session already scheduled</span>
                             </div>
                             <span class="badge badge-error badge-sm font-semibold">Unavailable</span>
+                        </div>`;
+                } else if (isPastDateKey(dateKey)) {
+                    html += `
+                        <div class="flex justify-between items-center bg-base-200/80 text-base-content/45 opacity-70 cursor-not-allowed select-none p-4 rounded-2xl border border-base-300 shadow-xs">
+                            <div>
+                                <span class="badge badge-ghost font-bold text-base-content/50 px-3 py-1.5 rounded-lg text-xs">${hour}</span>
+                                <span class="font-bold text-sm text-base-content/50 ml-3">Past Date</span>
+                            </div>
                         </div>`;
                 } else if (closed) {
                     html += `
@@ -726,6 +747,7 @@
                     const formattedMonth = String(month + 1).padStart(2, '0');
                     const formattedDay = String(dayCount).padStart(2, '0');
                     const dateKey = `${year}-${formattedMonth}-${formattedDay}`;
+                    const isPast = isPastDateKey(dateKey);
                     
                     let unavailableCount = 0;
                     hours.forEach(hour => {
@@ -733,11 +755,19 @@
                     });
                     const rem = hours.length - unavailableCount;
 
-                    html += `
-                        <td class="border border-base-300 h-28 align-top p-3 hover:bg-primary/5 cursor-pointer transition-all" onclick="selectMonthDayInModal('${dateKey}')">
-                            <div class="font-bold text-sm text-base-content">${dayCount}</div>
-                            <div class="mt-3 badge ${rem > 0 ? 'badge-success' : 'badge-error'} badge-sm font-bold p-2.5 text-white">${rem > 0 ? rem + ' slots left' : 'Fully Booked'}</div>
-                        </td>`;
+                    if (isPast) {
+                        html += `
+                            <td class="border border-base-300 h-28 align-top p-3 bg-base-200/80 text-base-content/45 opacity-70 cursor-not-allowed select-none" title="Past date - locked">
+                                <div class="font-bold text-sm text-base-content/45">${dayCount}</div>
+                                <div class="mt-3 text-[11px] font-bold text-base-content/45">Past Date</div>
+                            </td>`;
+                    } else {
+                        html += `
+                            <td class="border border-base-300 h-28 align-top p-3 hover:bg-primary/5 cursor-pointer transition-all" onclick="selectMonthDayInModal('${dateKey}')">
+                                <div class="font-bold text-sm text-base-content">${dayCount}</div>
+                                <div class="mt-3 badge ${rem > 0 ? 'badge-success' : 'badge-error'} badge-sm font-bold p-2.5 text-white">${rem > 0 ? rem + ' slots left' : 'Fully Booked'}</div>
+                            </td>`;
+                    }
                     dayCount++;
                 } else {
                     html += `<td class="border border-base-300 bg-base-200/20 h-28"></td>`;
@@ -749,6 +779,10 @@
         }
 
         function selectSlotAndBook(date, time) {
+            if (isPastDateKey(date)) {
+                showToast("Past dates are locked and cannot be booked.", "error");
+                return;
+            }
             const t = allTeachers[activeTeacherIndex];
             if (t) {
                 const bookingStatusVal = String(t.bookingStatus || "").toLowerCase();
@@ -1003,9 +1037,13 @@
 
         async function submitBooking(e) {
             e.preventDefault();
+            const sessionDate = document.getElementById('booking-date').value;
+            if (isPastDateKey(sessionDate)) {
+                showToast("Past dates are locked and cannot be booked.", "error");
+                return;
+            }
             let studentName = localStorage.getItem('teacherName') || localStorage.getItem('username') || localStorage.getItem('name') || "Student";
             const teacherName = document.getElementById('booking-teacher-name').value;
-            const sessionDate = document.getElementById('booking-date').value;
             const rawTime = document.getElementById('booking-time').value;
             const sessionTime = formatTimeTo12Hour(rawTime);
 

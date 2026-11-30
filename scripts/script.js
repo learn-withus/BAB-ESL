@@ -860,10 +860,10 @@ function playCelebrationChimeFallback() {
 
         const now = ctx.currentTime;
         const notes = [
-            { freq: 523.25, time: 0.04, dur: 0.16 }, // C5
-            { freq: 659.25, time: 0.15, dur: 0.16 }, // E5
-            { freq: 783.99, time: 0.26, dur: 0.20 }, // G5
-            { freq: 1046.50, time: 0.39, dur: 0.50 } // C6
+            { freq: 523.25, time: 0.04, dur: 0.16 },
+            { freq: 659.25, time: 0.15, dur: 0.16 },
+            { freq: 783.99, time: 0.26, dur: 0.20 },
+            { freq: 1046.50, time: 0.39, dur: 0.50 }
         ];
 
         notes.forEach((n) => {
@@ -938,7 +938,6 @@ function createWildstyleGraffitiSvg() {
 
     svg.appendChild(defs);
 
-    // Wildstyle back-burst & directional spray arrows
     const backBurst = document.createElementNS(svgNS, "path");
     backBurst.setAttribute(
         "d",
@@ -1016,7 +1015,6 @@ function triggerGraffitiPerfectScore(targetEl) {
         "M50,6 C61,15 76,8 84,21 C97,25 99,44 87,53 C97,66 86,86 71,82 C63,96 42,96 35,82 C20,89 7,73 16,58 C5,49 9,29 23,25 C28,13 39,14 50,6 Z"
     ];
 
-    // 1. Aerosol overspray mist clouds across the full screen
     for (let c = 0; c < 22; c++) {
         const cloud = document.createElement('div');
         const color = palette[c % palette.length];
@@ -1034,7 +1032,6 @@ function triggerGraffitiPerfectScore(targetEl) {
         overlay.appendChild(cloud);
     }
 
-    // 2. Fullscreen organic paint splatters + paint drips distributed across the entire viewport
     const cols = 6;
     const rows = 4;
     let idx = 0;
@@ -1101,7 +1098,6 @@ function triggerGraffitiPerfectScore(targetEl) {
         }
     }
 
-    // 3. Fine spray-paint speckles across the entire viewport
     for (let s = 0; s < 130; s++) {
         const speckle = document.createElement('span');
         const size = 3 + Math.random() * 7;
@@ -1122,11 +1118,9 @@ function triggerGraffitiPerfectScore(targetEl) {
         overlay.appendChild(speckle);
     }
 
-    // 4. Center wildstyle graffiti piece (no tag/sticker text)
     const wildstylePiece = createWildstyleGraffitiSvg();
     overlay.appendChild(wildstylePiece);
 
-    // 5. Dramatically moving metallic & sparkling glitters across the viewport
     const svgNS = "http://www.w3.org/2000/svg";
     for (let g = 0; g < 95; g++) {
         const gColor = glitterColors[g % glitterColors.length];
@@ -1974,12 +1968,18 @@ function updateClock() {
     `;
 }
 
-function completeClass(username, sessionId) {
+function completeClass(username, sessionId, studentName = '', lessonTitle = '', sessionDate = '', sessionTime = '', meetLink = '') {
+    const cleanTeacher = String(username || '').replace(/^teacher\s+/i, '').trim();
+    const cleanStudent = String(studentName || '').trim();
+    const safeStudentParam = cleanStudent && cleanStudent.toLowerCase() !== cleanTeacher.toLowerCase()
+        ? cleanStudent
+        : '';
+
     openConfirmModal(() => {
         const callbackName = 'complete_cb_' + Math.round(Math.random() * 1000000);
         window[callbackName] = function(response) {
             if (response && response.status === "success") {
-                deleteSession(sessionId, username);
+                deleteSession(sessionId, cleanTeacher);
             } else {
                 showToast("Failed to update: " + (response ? response.message : "Unknown error"), "error");
             }
@@ -1987,7 +1987,8 @@ function completeClass(username, sessionId) {
             delete window[callbackName];
         };
         const script = document.createElement('script');
-        script.src = `${API_URL}?action=completeClass&username=${encodeURIComponent(username)}&callback=${callbackName}`;
+        const query = `action=completeClass&username=${encodeURIComponent(cleanTeacher)}&teacher=${encodeURIComponent(cleanTeacher)}&sessionId=${encodeURIComponent(sessionId || '')}&student=${encodeURIComponent(safeStudentParam)}&lesson=${encodeURIComponent(lessonTitle)}&sessionDate=${encodeURIComponent(sessionDate)}&sessionTime=${encodeURIComponent(sessionTime)}&link=${encodeURIComponent(meetLink)}&callback=${callbackName}`;
+        script.src = `${API_URL}?${query}`;
         document.body.appendChild(script);
     });
 }
@@ -2292,14 +2293,16 @@ function fetchScheduledSessions() {
                 const safeDate = (s.sessionDate || '').replace(/'/g, "\\'");
                 const safeTime = (s.sessionTime || '').replace(/'/g, "\\'");
                 const safeLink = (s.link || '').replace(/'/g, "\\'");
-                const safeStudent = (s.student || '').replace(/'/g, "\\'");
+                const rawStudent = String(s.student || s.bookedBy || s.studentName || '').trim();
+                const validStudent = rawStudent && rawStudent.toLowerCase() !== cleanStored ? rawStudent : '';
+                const safeStudent = validStudent.replace(/'/g, "\\'");
 
                 const hasLink = s.link && s.link.trim() !== "" && s.link !== "#" && s.link !== "Pending Link";
 
                 const tr = document.createElement('tr');
                 tr.className = 'border-b border-base-300 hover:bg-base-200/50';
                 tr.innerHTML = `
-                    <td class="font-semibold py-3">${s.student || 'Student'}</td>
+                    <td class="font-semibold py-3">${validStudent || 'Student'}</td>
                     <td class="py-3">${formattedTitle}</td>
                     <td class="py-3">${friendlyDate}</td>
                     <td class="py-3">${friendlyTime}</td>
@@ -2320,7 +2323,7 @@ function fetchScheduledSessions() {
                         `}
                     </td>
                     <td class="text-center py-3">
-                        <button onclick="completeClass('${storedName}', '${sessionId}')" class="btn btn-success btn-xs text-white">
+                        <button onclick="completeClass('${storedName}', '${sessionId}', '${safeStudent}', '${safeTitle}', '${safeDate}', '${safeTime}', '${safeLink}')" class="btn btn-success btn-xs text-white">
                             <i class="fa-solid fa-check"></i> Done
                         </button>
                     </td>

@@ -1,0 +1,838 @@
+const SPREADSHEET_ID = "1CjXkjyYdB0HdthU5n9kp5RHzAoziZ8LJNfyj-z75izk";
+// Leave empty ("") to use the "lesson-history" tab inside SPREADSHEET_ID,
+// or set a spreadsheet ID if "lesson-history" is in a separate Google Sheet.
+const LESSON_HISTORY_SPREADSHEET_ID = "";
+
+function doGet(e) {
+  return handleRequest(e);
+}
+
+function doPost(e) {
+  return handleRequest(e);
+}
+
+function handleRequest(e) {
+  let params = {};
+
+  if (e && e.parameter) {
+    params = Object.assign({}, e.parameter);
+  }
+
+  if (e && e.postData && e.postData.contents) {
+    try {
+      const postJson = JSON.parse(e.postData.contents);
+      params = Object.assign(params, postJson);
+    } catch (err) {}
+  }
+
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const action = params.action;
+  const callback = params.callback;
+
+  // 0. INITIALIZE DASHBOARD
+  if (action === "initDashboard") {
+    try {
+      const accounts = fetchAllAccountsArray(ss);
+      const requestingUser = String(params.username || "").trim().toLowerCase();
+
+      let configSheet = ss.getSheetByName("config");
+      let masterBooksList = [];
+      if (configSheet && configSheet.getLastRow() > 0) {
+        let rows = configSheet.getDataRange().getValues();
+        for (let i = 0; i < rows.length; i++) {
+          if (rows[i][0]) masterBooksList.push(String(rows[i][0]).trim());
+        }
+      }
+      if (masterBooksList.length === 0) {
+        masterBooksList = [
+          "work-life-balance.html", "workplace-ethics.html", "restaurant.html",
+          "sports-lesson.html", "library.html", "bus-stop.html", "super-market.html",
+          "kitchen-cooking.html", "park.html", "museums.html", "school-life.html",
+          "hospital-healthcare.html", "hotels-airports.html", "commuting-directions.html",
+          "cafe.html", "driving.html", "managing-busy-schedule.html", "zoo.html",
+          "customer-service.html", "drugstore.html", "workplace-ethics-v2.html", "music.html",
+          "beach.html", "seminar-meeting.html", "stationery.html", "security.html", "barber.html",
+          "festival.html", "agriculture.html", "ophthalmologist.html", "basic-conversation.html",
+          "self-introduction.html", "parts-of-speech.html", "bathroom.html", "school-parenting.html",
+          "ambulance.html", "bedroom.html", "shopping.html", "mountain-climbing.html",
+          "school-parenting-shopping-survival-english.html", "bank.html", "at-the-hospital.html",
+          "bank-v2.html", "wildlife.html", "pets.html", "pharmacies.html",
+          "hospital-pharmacies-survival-english.html"
+        ];
+      }
+
+      let finalBooksList = masterBooksList;
+      if (requestingUser) {
+        let userAccount = accounts.find(acc => acc.username.toLowerCase() === requestingUser);
+        if (userAccount && userAccount.role !== "2" && userAccount.role !== "admin") {
+          if (userAccount.books) {
+            finalBooksList = userAccount.books.split(",").map(b => b.trim()).filter(b => b.length > 0);
+          } else {
+            finalBooksList = [];
+          }
+        }
+      }
+
+      let sessionSheet = ss.getSheetByName("class-sessions");
+      let schedules = [];
+      if (sessionSheet && sessionSheet.getLastRow() > 1) {
+        const sessionRows = sessionSheet.getDataRange().getValues();
+        for (let i = 1; i < sessionRows.length; i++) {
+          if (sessionRows[i][0]) {
+            schedules.push({
+              id: i,
+              teacher: String(sessionRows[i][1] || "Teacher").trim(),
+              student: String(sessionRows[i][2] || "").trim(),
+              lesson: String(sessionRows[i][3] || "").trim(),
+              link: String(sessionRows[i][4] || "").trim(),
+              date: formatCellDate(sessionRows[i][5]),
+              time: formatCellTime(sessionRows[i][6])
+            });
+          }
+        }
+      }
+
+      return returnJsonp(callback, {
+        status: "success",
+        accounts: accounts,
+        lessons: finalBooksList,
+        schedules: schedules
+      });
+    } catch (err) {
+      return returnJsonp(callback, { status: "error", message: err.toString() });
+    }
+  }
+
+  // TOGGLE CLOSED HOUR (Saved directly inside account-info Column L / Index 12)
+  if (action === "toggleClosedHour") {
+    try {
+      const teacherName = String(params.teacher || "").trim().toLowerCase();
+      const date = String(params.date || "").trim();
+      const hour = String(params.hour || "").trim();
+      const slotKey = `${date}_${hour}`;
+
+      let sheet = ss.getSheetByName("account-info");
+      if (!sheet) return returnJsonp(callback, { status: "error", message: "Sheet not found" });
+
+      const rows = sheet.getDataRange().getValues();
+      let updated = false;
+      let actionStatus = "";
+
+      for (let i = 1; i < rows.length; i++) {
+        let dbUser = String(rows[i][0] || "").trim().toLowerCase();
+        if (dbUser === teacherName || dbUser === "teacher " + teacherName || teacherName.includes(dbUser)) {
+          let currentClosedStr = String(rows[i][11] || "").trim();
+          let closedArr = currentClosedStr ? currentClosedStr.split(",").map(s => s.trim()).filter(s => s.length > 0) : [];
+
+          const index = closedArr.indexOf(slotKey);
+          if (index > -1) {
+            closedArr.splice(index, 1);
+            actionStatus = "opened";
+          } else {
+            closedArr.push(slotKey);
+            actionStatus = "closed";
+          }
+
+          let newClosedStr = closedArr.join(",");
+          sheet.getRange(i + 1, 12).setValue(newClosedStr);
+          updated = true;
+          break;
+        }
+      }
+
+      return returnJsonp(callback, { status: updated ? "success" : "error", actionStatus: actionStatus });
+    } catch (err) {
+      return returnJsonp(callback, { status: "error", message: err.toString() });
+    }
+  }
+
+  // UPDATE TEACHER CLOSED SLOTS EXPLICITLY (Used by Admin Timetable Manager)
+  if (action === "updateTeacherClosedSlots") {
+    try {
+      const teacherName = String(params.teacher || "").trim().toLowerCase();
+      const closedSlots = String(params.closedSlots || "").trim();
+
+      let sheet = ss.getSheetByName("account-info");
+      if (!sheet) return returnJsonp(callback, { status: "error", message: "Sheet not found" });
+
+      const rows = sheet.getDataRange().getValues();
+      let updated = false;
+
+      for (let i = 1; i < rows.length; i++) {
+        let dbUser = String(rows[i][0] || "").trim().toLowerCase();
+        if (dbUser === teacherName || dbUser === "teacher " + teacherName || teacherName.includes(dbUser)) {
+          sheet.getRange(i + 1, 12).setValue(closedSlots);
+          updated = true;
+          break;
+        }
+      }
+
+      return returnJsonp(callback, { status: updated ? "success" : "error" });
+    } catch (err) {
+      return returnJsonp(callback, { status: "error", message: err.toString() });
+    }
+  }
+
+  // 1. SET TEACHER BOOKING STATUS
+  if (action === "setBookingStatus") {
+    try {
+      const teacherName = String(params.teacher || "").trim().toLowerCase();
+      const status = String(params.status || "open").trim();
+      let sheet = ss.getSheetByName("account-info");
+      if (!sheet) return returnJsonp(callback, { status: "error", message: "Sheet not found" });
+
+      const rows = sheet.getDataRange().getValues();
+      let updated = false;
+      for (let i = 1; i < rows.length; i++) {
+        let dbUser = String(rows[i][0] || "").trim().toLowerCase();
+        if (dbUser === teacherName || dbUser === "teacher " + teacherName || teacherName.includes(dbUser)) {
+          sheet.getRange(i + 1, 10).setValue(status);
+          updated = true;
+          break;
+        }
+      }
+      return returnJsonp(callback, { status: updated ? "success" : "error" });
+    } catch (err) {
+      return returnJsonp(callback, { status: "error", message: err.toString() });
+    }
+  }
+
+  // 1.5 UPDATE PROFILE IMAGES, BIO & QR CODE (COLUMN K)
+  if (action === "updateProfileImages") {
+    try {
+      const username = String(params.username || "").trim().toLowerCase();
+      const bio = String(params.bio || "").trim();
+      const profilePic = String(params.profilePic || "").trim();
+      const galleryPics = String(params.galleryPics || "").trim();
+      const qrCode = String(params.qrCode || params.qrPics || "").trim();
+
+      let sheet = ss.getSheetByName("account-info");
+      if (!sheet) return returnJsonp(callback, { status: "error", message: "Sheet not found" });
+
+      const rows = sheet.getDataRange().getValues();
+      let updated = false;
+
+      for (let i = 1; i < rows.length; i++) {
+        let dbUser = String(rows[i][0] || "").trim().toLowerCase();
+        if (dbUser === username) {
+          sheet.getRange(i + 1, 7).setValue(bio);
+          sheet.getRange(i + 1, 8).setValue(profilePic);
+          sheet.getRange(i + 1, 9).setValue(galleryPics);
+          sheet.getRange(i + 1, 11).setValue(qrCode);
+          updated = true;
+          break;
+        }
+      }
+
+      return returnJsonp(callback, { status: updated ? "success" : "error", message: updated ? "" : "User not found" });
+    } catch (err) {
+      return returnJsonp(callback, { status: "error", message: err.toString() });
+    }
+  }
+
+  // 2. STUDENT PRE-BOOK SESSION
+  if (action === "bookSession") {
+    try {
+      let sessionSheet = ss.getSheetByName("class-sessions") || ss.insertSheet("class-sessions");
+      if (sessionSheet.getLastRow() === 0) {
+        sessionSheet.appendRow(["Timestamp", "Teacher", "Student", "Lesson", "Link", "Date", "Time"]);
+      }
+
+      const teacher = String(params.teacher || "").trim();
+      const student = String(params.student || "").trim();
+      const lesson = String(params.lesson || "Requested Session").trim();
+      const sessionDate = String(params.sessionDate || "").trim();
+      const rawTime = String(params.sessionTime || "").trim();
+      const link = "";
+
+      sessionSheet.appendRow([new Date(), teacher, student, lesson, link, sessionDate, "'" + rawTime]);
+
+      let accSheet = ss.getSheetByName("account-info");
+      if (accSheet && accSheet.getLastRow() > 0) {
+        const rows = accSheet.getDataRange().getValues();
+        const targetStudentLower = student.toLowerCase();
+        for (let i = 1; i < rows.length; i++) {
+          if (String(rows[i][0] || "").trim().toLowerCase() === targetStudentLower) {
+            accSheet.getRange(i + 1, 5).setValue("Scheduled");
+            break;
+          }
+        }
+      }
+
+      return returnJsonp(callback, { status: "success" });
+    } catch (err) {
+      return returnJsonp(callback, { status: "error", message: err.toString() });
+    }
+  }
+
+  // 3. SIGNUP LOGIC
+  if (action === "signup") {
+    const inputUser = String(params.username || "").trim().toLowerCase();
+    const inputPass = String(params.password || "").trim();
+    const inputRole = String(params.role || "1").trim();
+    const inputBooks = String(params.books || "").trim();
+
+    let sheet = ss.getSheetByName("account-info") || ss.insertSheet("account-info");
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(["Username", "Password", "Role", "Books", "Class Status", "Number of lesson Completed", "Bio", "Profile Pic", "Gallery Pics", "Booking Status", "QR Code", "Closed Slots"]);
+    }
+
+    const rows = sheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0] || "").trim().toLowerCase() === inputUser) {
+        return returnJsonp(callback, { status: "error", message: "Username already taken" });
+      }
+    }
+
+    sheet.appendRow([inputUser, inputPass, inputRole, inputBooks, "No scheduled class", 0, "", "", "", "open", "", ""]);
+    return returnJsonp(callback, { status: "success" });
+  }
+
+  // 4. LOGIN LOGIC
+  if (action === "login") {
+    const inputUser = String(params.username || "").trim().toLowerCase();
+    const inputPass = String(params.password || "").trim();
+    const sheet = ss.getSheetByName("account-info");
+
+    if (!sheet) return returnJsonp(callback, { status: "error", msg: "Sheet not found" });
+
+    const rows = sheet.getDataRange().getValues();
+    let result = { status: "fail" };
+
+    for (let i = 1; i < rows.length; i++) {
+      let dbUser = String(rows[i][0] || "").trim().toLowerCase();
+      let dbPass = String(rows[i][1] || "").trim();
+      let dbRole = String(rows[i][2] || "1").trim();
+      let dbBooks = String(rows[i][3] || "").trim();
+
+      if (dbUser === inputUser && dbPass === inputPass) {
+        result = { status: "success", name: dbUser, role: dbRole, books: dbBooks };
+        break;
+      }
+    }
+    return returnJsonp(callback, result);
+  }
+
+  // 5. GET ACCOUNTS
+  if (action === "getAccounts") {
+    return getAllAccounts(callback);
+  }
+
+  // 6. EDIT ACCOUNT
+  if (action === "editAccount") {
+    const oldUsername = String(params.oldUsername || "").trim().toLowerCase();
+    const newUsername = String(params.username || "").trim().toLowerCase();
+    const newPassword = String(params.password || "").trim();
+    const newRole = String(params.role || "1").trim();
+    const newBooks = String(params.books || "").trim();
+
+    let sheet = ss.getSheetByName("account-info");
+    if (!sheet) return returnJsonp(callback, { status: "error", message: "Sheet not found" });
+
+    const rows = sheet.getDataRange().getValues();
+    let updated = false;
+
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0] || "").trim().toLowerCase() === oldUsername) {
+        sheet.getRange(i + 1, 1, 1, 4).setValues([[newUsername, newPassword, newRole, newBooks]]);
+        updated = true;
+        break;
+      }
+    }
+
+    return returnJsonp(callback, { status: updated ? "success" : "error", message: updated ? "" : "User not found" });
+  }
+
+  // 7. DELETE ACCOUNT
+  if (action === "deleteAccount") {
+    const targetUser = String(params.username || "").trim().toLowerCase();
+    let sheet = ss.getSheetByName("account-info");
+    if (!sheet) return returnJsonp(callback, { status: "error", message: "Sheet not found" });
+
+    const rows = sheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (String(rows[i][0] || "").trim().toLowerCase() === targetUser) {
+        sheet.deleteRow(i + 1);
+        return returnJsonp(callback, { status: "success" });
+      }
+    }
+    return returnJsonp(callback, { status: "error", message: "User not found" });
+  }
+
+  // 8. GET CONFIG
+  if (action === "getConfig") {
+    try {
+      let configSheet = ss.getSheetByName("config");
+      let booksList = [];
+
+      if (configSheet && configSheet.getLastRow() > 0) {
+        let rows = configSheet.getDataRange().getValues();
+        for (let i = 0; i < rows.length; i++) {
+          if (rows[i][0]) booksList.push(String(rows[i][0]).trim());
+        }
+      }
+
+      if (booksList.length === 0) {
+        booksList = [
+          "work-life-balance.html", "workplace-ethics.html", "restaurant.html",
+          "sports-lesson.html", "library.html", "bus-stop.html", "super-market.html",
+          "kitchen-cooking.html", "park.html", "museums.html", "school-life.html",
+          "hospital-healthcare.html", "hotels-airports.html", "commuting-directions.html",
+          "cafe.html", "driving.html", "managing-busy-schedule.html", "zoo.html",
+          "customer-service.html", "drugstore.html", "workplace-ethics-v2.html",
+          "music.html", "beach.html", "seminar-meeting.html", "security.html", "stationery.html",
+          "barber.html", "festival.html", "agriculture.html", "ophthalmologist.html", "basic-conversation.html",
+          "self-introduction.html", "parts-of-speech.html", "bathroom.html", "school-parenting.html",
+          "ambulance.html", "bedroom.html", "shopping.html", "mountain-climbing.html",
+          "school-parenting-shopping-survival-english.html", "bank.html", "at-the-hospital.html",
+          "bank-v2.html", "wildlife.html", "pets.html", "pharmacies.html", "hospital-pharmacies-survival-english.html"
+        ];
+      }
+
+      return returnJsonp(callback, booksList);
+    } catch (err) {
+      return returnJsonp(callback, { status: "error", message: err.toString() });
+    }
+  }
+
+  // 9. COMPLETE CLASS + SAVE TO LESSON HISTORY
+  if (action === "completeClass") {
+    try {
+      const rawTeacher = String(params.teacher || "").trim();
+      const teacherLower = rawTeacher.replace(/^teacher\s+/i, "").toLowerCase();
+      const explicitStudent = String(params.student || params.studentName || "").trim().toLowerCase();
+      const fallbackUser = String(params.username || "").trim().toLowerCase();
+
+      let studentName = explicitStudent || (fallbackUser && fallbackUser !== teacherLower ? fallbackUser : "");
+      let teacher = rawTeacher;
+      let lesson = String(params.lesson || "").trim();
+      let sessionDate = String(params.sessionDate || params.date || "").trim();
+      let sessionTime = String(params.sessionTime || params.time || "").trim();
+      const statusLabel = String(params.statusLabel || params.notes || "Completed").trim();
+      const sessionId = parseInt(params.id || params.sessionId, 10);
+
+      const sessionSheet = ss.getSheetByName("class-sessions");
+      if (sessionSheet && sessionSheet.getLastRow() > 1) {
+        const sessionRows = sessionSheet.getDataRange().getValues();
+        for (let i = 1; i < sessionRows.length; i++) {
+          const rowTeacher = String(sessionRows[i][1] || "Teacher").trim();
+          const rowStudent = String(sessionRows[i][2] || "").trim().toLowerCase();
+          const rowLesson = String(sessionRows[i][3] || "").trim();
+          const rowDate = formatCellDate(sessionRows[i][5]);
+          const rowTime = formatCellTime(sessionRows[i][6]);
+
+          const matchesId = !isNaN(sessionId) && sessionId === i;
+          const matchesStudent = studentName && rowStudent === studentName;
+          const matchesSlot =
+            (!lesson || !rowLesson || rowLesson.toLowerCase() === lesson.toLowerCase()) &&
+            (!sessionDate || !rowDate || rowDate === sessionDate) &&
+            (!sessionTime || !rowTime || rowTime === sessionTime);
+
+          if (matchesId || matchesStudent || (!studentName && matchesSlot)) {
+            if (!studentName && rowStudent) studentName = rowStudent;
+            if (!teacher) teacher = rowTeacher;
+            if (!lesson) lesson = rowLesson;
+            if (!sessionDate) sessionDate = rowDate;
+            if (!sessionTime) sessionTime = rowTime;
+            break;
+          }
+        }
+      }
+
+      let sheet = ss.getSheetByName("account-info");
+      if (!sheet) return returnJsonp(callback, { status: "error", message: "Sheet not found" });
+
+      const rows = sheet.getDataRange().getValues();
+      let updatedAccount = false;
+
+      for (let i = 1; i < rows.length; i++) {
+        const dbUser = String(rows[i][0] || "").trim().toLowerCase();
+        if (studentName && dbUser === studentName) {
+          let currentLessons = parseInt(rows[i][5], 10) || 0;
+          sheet.getRange(i + 1, 5).setValue("No scheduled class");
+          sheet.getRange(i + 1, 6).setValue(currentLessons + 1);
+          updatedAccount = true;
+          break;
+        }
+      }
+
+      const historySheet = getLessonHistorySheet(ss);
+      historySheet.appendRow([
+        new Date(),
+        teacher || "Teacher",
+        studentName,
+        lesson,
+        sessionDate,
+        sessionTime ? "'" + sessionTime : "",
+        statusLabel
+      ]);
+
+      return returnJsonp(callback, {
+        status: updatedAccount || studentName ? "success" : "error",
+        student: studentName,
+        message: updatedAccount || studentName ? "Lesson completed and saved to history" : "Student not found"
+      });
+    } catch (err) {
+      return returnJsonp(callback, { status: "error", message: err.toString() });
+    }
+  }
+
+  // 10. CREATE SESSION
+  if (action === "createSession" || action === "scheduleClass") {
+    try {
+      let sessionSheet = ss.getSheetByName("class-sessions") || ss.insertSheet("class-sessions");
+
+      if (sessionSheet.getLastRow() === 0) {
+        sessionSheet.appendRow(["Timestamp", "Teacher", "Student", "Lesson", "Link", "Date", "Time"]);
+      }
+
+      const teacher = String(params.teacher || params.username || "Teacher").trim();
+      const student = String(params.student || "").trim();
+      const lesson = String(params.lesson || params.title || "ESL Lesson").trim();
+      let link = String(params.link || "").trim();
+      const sessionDate = String(params.sessionDate || params.date || "").trim();
+      const rawTime = String(params.sessionTime || params.time || "").trim();
+
+      let hours = 0, minutes = 0;
+      if (rawTime) {
+        const upperTime = rawTime.toUpperCase();
+        let cleanTime = upperTime.replace(/(AM|PM)/g, "").trim();
+        const timeParts = cleanTime.split(":");
+        if (timeParts.length >= 2) {
+          hours = parseInt(timeParts[0], 10) || 0;
+          minutes = parseInt(timeParts[1], 10) || 0;
+          if (upperTime.includes("PM") && hours < 12) hours += 12;
+          if (upperTime.includes("AM") && hours === 12) hours = 0;
+        }
+      }
+
+      if (!link) {
+        try {
+          if (typeof Calendar !== 'undefined' && Calendar.Events) {
+            let startDateTime;
+            if (sessionDate) {
+              const dateParts = sessionDate.split("-");
+              if (dateParts.length === 3) {
+                startDateTime = new Date(parseInt(dateParts[0], 10), parseInt(dateParts[1], 10) - 1, parseInt(dateParts[2], 10), hours, minutes, 0);
+              } else {
+                startDateTime = new Date(`${sessionDate}T${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`);
+              }
+            } else {
+              startDateTime = new Date();
+            }
+
+            if (isNaN(startDateTime.getTime())) startDateTime = new Date();
+            let endDateTime = new Date(startDateTime.getTime() + 60 * 60 * 1000);
+
+            const eventResource = {
+              summary: `${lesson} (Teacher: ${teacher}, Student: ${student})`,
+              start: { dateTime: startDateTime.toISOString() },
+              end: { dateTime: endDateTime.toISOString() },
+              conferenceData: {
+                createRequest: {
+                  requestId: 'meet_' + Math.random().toString(36).substring(2),
+                  conferenceSolutionKey: { type: 'hangoutsMeet' }
+                }
+              }
+            };
+
+            const createdEvent = Calendar.Events.insert(eventResource, 'primary', { conferenceDataVersion: 1 });
+            link = createdEvent.hangoutLink || "";
+          }
+        } catch (calErr) {
+          console.log("Calendar API error: " + calErr.toString());
+        }
+      }
+
+      sessionSheet.appendRow([new Date(), teacher, student, lesson, link, sessionDate, "'" + rawTime]);
+
+      let accSheet = ss.getSheetByName("account-info");
+      if (accSheet && accSheet.getLastRow() > 0) {
+        const rows = accSheet.getDataRange().getValues();
+        const targetStudentLower = student.toLowerCase();
+        for (let i = 1; i < rows.length; i++) {
+          let rowUser = String(rows[i][0] || "").trim().toLowerCase();
+          if (rowUser === targetStudentLower) {
+            accSheet.getRange(i + 1, 5).setValue("Scheduled");
+            break;
+          }
+        }
+      }
+
+      return returnJsonp(callback, { status: "success", meetLink: link, sessionDate: sessionDate, sessionTime: rawTime });
+    } catch (err) {
+      return returnJsonp(callback, { status: "error", message: err.toString() });
+    }
+  }
+
+  // 11. UPDATE SESSION LINK
+  if (action === "updateSessionLink") {
+    try {
+      let sessionSheet = ss.getSheetByName("class-sessions");
+      if (!sessionSheet) return returnJsonp(callback, { status: "error", message: "Sheet not found" });
+
+      const rowIndex = parseInt(params.id, 10);
+      let newLink = String(params.link || "").trim();
+      const newLesson = String(params.lesson || "").trim();
+      const newDate = String(params.sessionDate || "").trim();
+      const rawTime = String(params.sessionTime || "").trim();
+
+      if (isNaN(rowIndex) || rowIndex < 1) return returnJsonp(callback, { status: "error", message: "Invalid session ID" });
+
+      if (!newLink) {
+        try {
+          if (typeof Calendar !== 'undefined' && Calendar.Events) {
+            let hours = 0, minutes = 0;
+            if (rawTime) {
+              const upperTime = rawTime.toUpperCase();
+              let cleanTime = upperTime.replace(/(AM|PM)/g, "").trim();
+              const timeParts = cleanTime.split(":");
+              if (timeParts.length >= 2) {
+                hours = parseInt(timeParts[0], 10) || 0;
+                minutes = parseInt(timeParts[1], 10) || 0;
+                if (upperTime.includes("PM") && hours < 12) hours += 12;
+                if (upperTime.includes("AM") && hours === 12) hours = 0;
+              }
+            }
+
+            let startDateTime;
+            if (newDate) {
+              const dateParts = newDate.split("-");
+              if (dateParts.length === 3) {
+                startDateTime = new Date(parseInt(dateParts[0], 10), parseInt(dateParts[1], 10) - 1, parseInt(dateParts[2], 10), hours, minutes, 0);
+              } else {
+                startDateTime = new Date(`${newDate}T${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`);
+              }
+            } else {
+              startDateTime = new Date();
+            }
+
+            if (isNaN(startDateTime.getTime())) startDateTime = new Date();
+            let endDateTime = new Date(startDateTime.getTime() + 60 * 60 * 1000);
+
+            const rowVals = sessionSheet.getRange(rowIndex + 1, 1, 1, 7).getValues()[0];
+            const teacherName = rowVals[1] || "Teacher";
+            const studentName = rowVals[2] || "Student";
+
+            const eventResource = {
+              summary: `${newLesson || rowVals[3]} (Teacher: ${teacherName}, Student: ${studentName})`,
+              start: { dateTime: startDateTime.toISOString() },
+              end: { dateTime: endDateTime.toISOString() },
+              conferenceData: {
+                createRequest: {
+                  requestId: 'meet_' + Math.random().toString(36).substring(2),
+                  conferenceSolutionKey: { type: 'hangoutsMeet' }
+                }
+              }
+            };
+
+            const createdEvent = Calendar.Events.insert(eventResource, 'primary', { conferenceDataVersion: 1 });
+            if (createdEvent && createdEvent.hangoutLink) {
+              newLink = createdEvent.hangoutLink;
+            }
+          }
+        } catch (calErr) {
+          console.log("Calendar API error on update: " + calErr.toString());
+        }
+      }
+
+      const rowNum = rowIndex + 1;
+      if (newLesson) sessionSheet.getRange(rowNum, 4).setValue(newLesson);
+      if (newLink) sessionSheet.getRange(rowNum, 5).setValue(newLink);
+      if (newDate) sessionSheet.getRange(rowNum, 6).setValue(newDate);
+      if (rawTime) sessionSheet.getRange(rowNum, 7).setValue("'" + rawTime);
+
+      return returnJsonp(callback, { status: "success", updatedLink: newLink });
+    } catch (err) {
+      return returnJsonp(callback, { status: "error", message: err.toString() });
+    }
+  }
+
+  // 12. GET SESSIONS
+  if (action === "getSessions") {
+    try {
+      let sessionSheet = ss.getSheetByName("class-sessions");
+      if (!sessionSheet) return returnJsonp(callback, []);
+
+      const rows = sessionSheet.getDataRange().getValues();
+      let sessions = [];
+
+      for (let i = 1; i < rows.length; i++) {
+        if (rows[i][0]) {
+          sessions.push({
+            id: i,
+            timestamp: rows[i][0],
+            teacher: String(rows[i][1] || "Teacher").trim(),
+            student: String(rows[i][2] || "").trim(),
+            lesson: String(rows[i][3] || "").trim(),
+            link: String(rows[i][4] || "").trim(),
+            sessionDate: formatCellDate(rows[i][5]),
+            sessionTime: formatCellTime(rows[i][6])
+          });
+        }
+      }
+      return returnJsonp(callback, sessions);
+    } catch (err) {
+      return returnJsonp(callback, { status: "error", message: err.toString() });
+    }
+  }
+
+  // 13. DELETE SESSION
+  if (action === "deleteSession") {
+    try {
+      let sessionSheet = ss.getSheetByName("class-sessions");
+      if (!sessionSheet) return returnJsonp(callback, { status: "error", message: "Error: Sheet not found" });
+
+      const rowIndex = parseInt(params.id, 10);
+      if (isNaN(rowIndex) || rowIndex < 1) {
+        return returnJsonp(callback, { status: "error", message: "Invalid session ID" });
+      }
+
+      sessionSheet.deleteRow(rowIndex + 1);
+      return returnJsonp(callback, { status: "success" });
+    } catch (err) {
+      return returnJsonp(callback, { status: "error", message: err.toString() });
+    }
+  }
+
+  // 14. GET LESSON HISTORY
+  if (action === "getLessonHistory") {
+    try {
+      const historySheet = getLessonHistorySheet(ss);
+      if (!historySheet || historySheet.getLastRow() <= 1) {
+        return returnJsonp(callback, []);
+      }
+
+      const filterUser = String(params.username || params.student || params.teacher || "").trim().toLowerCase();
+      const rows = historySheet.getDataRange().getValues();
+      const history = [];
+
+      for (let i = 1; i < rows.length; i++) {
+        const teacher = String(rows[i][1] || "").trim();
+        const student = String(rows[i][2] || "").trim();
+        const lesson = String(rows[i][3] || "").trim();
+        const dateStr = formatCellDate(rows[i][4]);
+        const timeStr = formatCellTime(rows[i][5]);
+        const statusLabel = String(rows[i][6] || "").trim();
+
+        const matchesUser =
+          !filterUser ||
+          teacher.toLowerCase() === filterUser ||
+          student.toLowerCase() === filterUser;
+
+        if (matchesUser && (teacher || student || lesson)) {
+          history.push({
+            id: i,
+            timestamp: rows[i][0],
+            teacher: teacher,
+            student: student,
+            lesson: lesson,
+            date: dateStr,
+            time: timeStr,
+            status: statusLabel
+          });
+        }
+      }
+
+      return returnJsonp(callback, history);
+    } catch (err) {
+      return returnJsonp(callback, { status: "error", message: err.toString() });
+    }
+  }
+
+  // 15. ADD LESSON HISTORY ENTRY
+  if (action === "addLessonHistory") {
+    try {
+      const historySheet = getLessonHistorySheet(ss);
+      const teacher = String(params.teacher || params.username || "Teacher").trim();
+      const student = String(params.student || "").trim();
+      const lesson = String(params.lesson || "").trim();
+      const lessonDate = String(params.date || params.sessionDate || "").trim();
+      const lessonTime = String(params.time || params.sessionTime || "").trim();
+      const statusLabel = String(params.status || params.notes || "Completed").trim();
+
+      historySheet.appendRow([
+        new Date(),
+        teacher,
+        student,
+        lesson,
+        lessonDate,
+        lessonTime ? "'" + lessonTime : "",
+        statusLabel
+      ]);
+
+      return returnJsonp(callback, { status: "success" });
+    } catch (err) {
+      return returnJsonp(callback, { status: "error", message: err.toString() });
+    }
+  }
+
+  return returnJsonp(callback, { status: "error", message: "Invalid action" });
+}
+
+function getLessonHistorySheet(defaultSs) {
+  const targetSs = LESSON_HISTORY_SPREADSHEET_ID
+    ? SpreadsheetApp.openById(LESSON_HISTORY_SPREADSHEET_ID)
+    : defaultSs;
+  let historySheet = targetSs.getSheetByName("lesson-history") || targetSs.insertSheet("lesson-history");
+  if (historySheet.getLastRow() === 0) {
+    historySheet.appendRow(["Timestamp", "Teacher", "Student", "Lesson", "Date", "Time", "Status"]);
+  }
+  return historySheet;
+}
+
+function formatCellTime(val) {
+  if (!val) return "";
+  if (val instanceof Date) {
+    return Utilities.formatDate(val, Session.getScriptTimeZone(), "HH:mm");
+  }
+  return String(val).trim();
+}
+
+function formatCellDate(val) {
+  if (!val) return "";
+  if (val instanceof Date) {
+    return Utilities.formatDate(val, Session.getScriptTimeZone(), "yyyy-MM-dd");
+  }
+  return String(val).trim();
+}
+
+function fetchAllAccountsArray(ss) {
+  const accSheet = ss.getSheetByName("account-info");
+  let accounts = [];
+  if (accSheet && accSheet.getLastRow() > 1) {
+    const rows = accSheet.getDataRange().getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (rows[i][0]) {
+        accounts.push({
+          username: String(rows[i][0]).trim(),
+          password: String(rows[i][1] || "").trim(),
+          role: String(rows[i][2] / 1 || 1).trim(),
+          books: String(rows[i][3] || "").trim(),
+          classStatus: String(rows[i][4] || "No scheduled class").trim(),
+          completedLessons: Number(rows[i][5]) || 0,
+          bio: String(rows[i][6] || "").trim(),
+          profilePic: String(rows[i][7] || "").trim(),
+          galleryPics: String(rows[i][8] || "").trim(),
+          bookingStatus: String(rows[i][9] || "open").trim(),
+          qrCode: String(rows[i][10] || "").trim(),
+          closedSlots: String(rows[i][11] || "").trim() // Column L stores closed slots as comma-separated values (e.g. 2026-11-05_05:00 PM)
+        });
+      }
+    }
+  }
+  return accounts;
+}
+
+function getAllAccounts(callback) {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const accounts = fetchAllAccountsArray(ss);
+  return returnJsonp(callback, accounts);
+}
+
+function returnJsonp(callback, data) {
+  if (!callback) {
+    return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);
+  }
+  return ContentService.createTextOutput(callback + "(" + JSON.stringify(data) + ")").setMimeType(ContentService.MimeType.JAVASCRIPT);
+}

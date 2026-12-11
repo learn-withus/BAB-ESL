@@ -2011,6 +2011,12 @@
           });
         }
         renderBook();
+        const lessonsArr = Array.isArray(currentBookData.lessons) ? currentBookData.lessons : [];
+        const currentLessonParam = new URLSearchParams(window.location.search).get('lessonId') || requestedLessonId;
+        const matchedIdx = currentLessonParam && lessonsArr.length > 0
+          ? findLessonIndexById(lessonsArr, currentLessonParam)
+          : -1;
+
         if (isLessonOnlyStudent) {
           ['back-to-overview-btn', 'top-lesson-select', 'previous-lesson', 'next-lesson', 'bottom-previous-lesson', 'bottom-next-lesson', 'lesson-library-back-link'].forEach(id => {
             const el = document.getElementById(id);
@@ -2022,17 +2028,11 @@
               el.classList.add('hidden');
             }
           });
-          if (Array.isArray(currentBookData.lessons) && currentBookData.lessons.length > 0) {
-            openLessonFromOverview(0, false);
+          if (lessonsArr.length > 0) {
+            openLessonFromOverview(matchedIdx >= 0 ? matchedIdx : 0, false);
           }
-        } else {
-          const currentLessonParam = new URLSearchParams(window.location.search).get('lessonId') || requestedLessonId;
-          if (currentLessonParam && Array.isArray(currentBookData.lessons) && currentBookData.lessons.length > 0) {
-            const matchedIdx = findLessonIndexById(currentBookData.lessons, currentLessonParam);
-            if (matchedIdx >= 0) {
-              openLessonFromOverview(matchedIdx, false);
-            }
-          }
+        } else if (matchedIdx >= 0) {
+          openLessonFromOverview(matchedIdx, false);
         }
       } catch (error) {
         showError(error.message);
@@ -2195,18 +2195,27 @@
       const rawTarget = String(targetId).trim().toLowerCase();
       const slugTarget = typeof LessonAPI !== 'undefined' && typeof LessonAPI.slugify === 'function'
         ? LessonAPI.slugify(targetId)
-        : '';
+        : rawTarget.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
       return lessons.findIndex((lesson, idx) => {
         const uniqueId = getLessonUniqueId(lesson, idx).toLowerCase();
         const rawId = String(lesson?.id || lesson?.lessonId || '').trim().toLowerCase();
+        const rawTitle = String(lesson?.title || '').trim().toLowerCase();
+        const slugTitle = typeof LessonAPI !== 'undefined' && typeof LessonAPI.slugify === 'function'
+          ? LessonAPI.slugify(lesson?.title || '')
+          : rawTitle.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
         const slugId = typeof LessonAPI !== 'undefined' && typeof LessonAPI.slugify === 'function'
           ? LessonAPI.slugify(uniqueId)
           : uniqueId;
         return (
           uniqueId === rawTarget ||
           (rawId && rawId === rawTarget) ||
-          (slugTarget && (slugId === slugTarget || uniqueId === slugTarget))
+          (rawTitle && rawTitle === rawTarget) ||
+          (slugTarget && (
+            slugId === slugTarget ||
+            uniqueId === slugTarget ||
+            (slugTitle && slugTitle === slugTarget)
+          ))
         );
       });
     }

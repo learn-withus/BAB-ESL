@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BAB - ESL | My Teaching Schedule</title>
+    <link rel="icon" type="image/png" href="../images/favicon.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+
+        .sched-hero-card {
+            background: linear-gradient(130deg, #ffffff 0%, #eef2ff 52%, #e0e7ff 100%);
+            border: 1px solid #dbeafe;
+        }
+        .sched-kpi-pill {
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            border-radius: 1rem;
+            padding: 0.65rem 0.95rem;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+        }
+        .sched-booked-card {
+            background: linear-gradient(145deg, #ffffff 0%, #f5f3ff 100%);
+            border: 1px solid rgba(99, 102, 241, 0.32);
+            transition: transform 0.14s ease, box-shadow 0.14s ease;
+        }
+        .sched-booked-card:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 18px rgba(79, 70, 229, 0.12);
+        }
+
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.15); border-radius: 99px; }
+        .drawer, .drawer-side, .drawer-side > .menu, .drawer-content { overflow: visible !important; }
+        .tooltip { position: relative; overflow: visible !important; }
+        .tooltip:before, .tooltip:after { z-index: 999999 !important; pointer-events: none; }
+    </style>
+  <link rel="stylesheet" href="../css/responsive.css">
+</head>
+<body class="bg-base-200 min-h-screen font-sans">
+
+    <div id="toast-container" class="toast toast-top toast-end z-50"></div>
+
+    <div class="drawer lg:drawer-open">
+        <input id="main-drawer" type="checkbox" class="drawer-toggle" />
+
+        <div class="drawer-content flex flex-col min-h-screen w-full">
+            <header class="sticky top-0 z-40 w-full backdrop-blur-md bg-base-100/85 border-b border-base-300/80 shadow-xs">
+                <div id="topnav-placeholder" class="w-full"></div>
+            </header>
+
+            <div class="p-4 sm:p-6 lg:p-8 flex-1 flex flex-col gap-6 max-w-full w-full">
+                
+                <div class="card sched-hero-card p-6 shadow-sm rounded-3xl flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6">
+                    <div class="flex items-center gap-4">
+                        <span class="flex items-center justify-center w-14 h-14 bg-primary/10 text-primary rounded-2xl text-2xl shadow-xs border border-primary/20">
+                            <i class="fa-solid fa-calendar-days"></i>
+                        </span>
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="badge badge-primary badge-sm font-bold text-white px-2.5 py-1">Teacher Dashboard</span>
+                                <span id="live-pst-indicator" class="badge badge-outline badge-sm font-bold px-2.5 py-1 gap-1.5">
+                                    <i class="fa-regular fa-clock text-primary"></i>
+                                    <span id="live-pst-text">Loading PST Date & Time...</span>
+                                </span>
+                            </div>
+                            <h1 id="page-title" class="text-2xl sm:text-3xl font-extrabold text-base-content tracking-tight mt-1">My Teaching Schedule</h1>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3 w-full xl:w-auto">
+                        <div class="join shadow-xs">
+                            <button onclick="changeView('day')" id="btn-view-day" class="btn btn-sm join-item btn-ghost border border-base-300 font-semibold">Day</button>
+                            <button onclick="changeView('week')" id="btn-view-week" class="btn btn-sm join-item btn-primary font-bold">Week</button>
+                            <button onclick="changeView('month')" id="btn-view-month" class="btn btn-sm join-item btn-ghost border border-base-300 font-semibold">Month</button>
+                        </div>
+                        
+                        <div class="flex items-center gap-1 bg-base-200 p-1 rounded-xl border border-base-300 shadow-xs">
+                            <button onclick="navigateCalendar(-1)" class="btn btn-sm btn-circle btn-ghost" title="Previous"><i class="fa-solid fa-chevron-left"></i></button>
+                            <button onclick="navigateCalendar(0)" class="btn btn-sm btn-ghost font-bold text-xs">Today</button>
+                            <button onclick="navigateCalendar(1)" class="btn btn-sm btn-circle btn-ghost" title="Next"><i class="fa-solid fa-chevron-right"></i></button>
+                        </div>
+
+                        <button onclick="openBulkActionModal('close')" id="btn-close-all-bookings" class="btn btn-sm btn-warning text-white font-extrabold gap-2 rounded-xl shadow-xs border-none px-4">
+                            <i class="fa-solid fa-ban"></i>
+                            <span id="btn-close-all-label">Close All This Week</span>
+                        </button>
+
+                        <button onclick="openBulkActionModal('reopen')" id="btn-reopen-all-bookings" class="btn btn-sm btn-success text-white font-extrabold gap-2 rounded-xl shadow-xs border-none px-4">
+                            <i class="fa-solid fa-lock-open"></i>
+                            <span id="btn-reopen-all-label">Re-Open All This Week</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card bg-base-100 shadow-xs border border-base-300 rounded-3xl overflow-hidden flex-1 p-4 sm:p-6">
+                    <div id="subtitle-info" class="text-xs sm:text-sm text-base-content/70 font-medium mb-3 flex flex-wrap items-center gap-2">Syncing calendar...</div>
+                    <div id="sched-summary-strip" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+                        <div class="sched-kpi-pill flex items-center justify-between">
+                            <div>
+                                <div class="text-[10px] font-extrabold uppercase tracking-wider text-base-content/55">Booked Slots</div>
+                                <div id="sched-kpi-booked" class="text-lg font-black text-primary">0</div>
+                            </div>
+                            <span class="w-9 h-9 rounded-xl bg-primary/12 text-primary flex items-center justify-center"><i class="fa-solid fa-calendar-check"></i></span>
+                        </div>
+                        <div class="sched-kpi-pill flex items-center justify-between">
+                            <div>
+                                <div class="text-[10px] font-extrabold uppercase tracking-wider text-base-content/55">Open Hours</div>
+                                <div id="sched-kpi-open" class="text-lg font-black text-success">0</div>
+                            </div>
+                            <span class="w-9 h-9 rounded-xl bg-success/12 text-success flex items-center justify-center"><i class="fa-solid fa-door-open"></i></span>
+                        </div>
+                        <div class="sched-kpi-pill flex items-center justify-between">
+                            <div>
+                                <div class="text-[10px] font-extrabold uppercase tracking-wider text-base-content/55">Closed Hours</div>
+                                <div id="sched-kpi-closed" class="text-lg font-black text-warning">0</div>
+                            </div>
+                            <span class="w-9 h-9 rounded-xl bg-warning/15 text-warning flex items-center justify-center"><i class="fa-solid fa-ban"></i></span>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto custom-scroll border border-base-300 rounded-2xl bg-base-100 shadow-inner max-h-[70vh]">
+                        <div id="grid-container" class="min-w-[900px]"></div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <div class="drawer-side z-[9999] overflow-visible">
+            <label for="main-drawer" aria-label="close sidebar" class="drawer-overlay"></label>
+            <div id="navbar-placeholder" class="menu p-4 w-64 lg:w-20 min-h-full bg-base-100 text-base-content border-r border-base-300 flex flex-col gap-2 overflow-visible">
+            </div>
+        </div>
+    </div>
+
+    <dialog id="bulk-action-confirm-modal" class="modal modal-bottom sm:modal-middle backdrop-blur-xs">
+        <div class="modal-box p-6 sm:p-7 max-w-md bg-base-100 border border-base-300 shadow-2xl rounded-3xl">
+            <div class="flex items-start gap-4">
+                <span id="bulk-modal-icon-wrap" class="w-12 h-12 rounded-2xl bg-warning/15 text-warning flex items-center justify-center text-xl shrink-0 border border-warning/30">
+                    <i id="bulk-modal-icon" class="fa-solid fa-ban"></i>
+                </span>
+                <div class="space-y-1.5">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span id="bulk-modal-scope-badge" class="badge badge-warning badge-sm font-extrabold text-white px-2.5 py-1">Period</span>
+                    </div>
+                    <h3 id="bulk-modal-title" class="font-extrabold text-xl text-base-content tracking-tight">Close Available Bookings?</h3>
+                    <p id="bulk-modal-period-text" class="text-sm font-bold text-base-content/90"></p>
+                    <p id="bulk-modal-desc" class="text-xs text-base-content/70 leading-relaxed pt-1">
+                        All open slots in this period will be marked as closed for new student bookings. Already booked student sessions will remain intact.
+                    </p>
+                </div>
+            </div>
+
+            <div class="modal-action mt-6 pt-4 border-t border-base-200 flex justify-end gap-2.5">
+                <button type="button" onclick="closeBulkConfirmModal()" class="btn btn-ghost btn-sm sm:btn-md rounded-xl font-bold px-4">Cancel</button>
+                <button type="button" onclick="confirmBulkSlotAction()" id="btn-confirm-bulk-action" class="btn btn-warning btn-sm sm:btn-md text-white rounded-xl font-extrabold gap-2 px-5 border-none shadow-sm">
+                    <i id="btn-confirm-bulk-icon" class="fa-solid fa-ban"></i>
+                    <span id="btn-confirm-bulk-label">Close Bookings</span>
+                </button>
+            </div>
+        </div>
+        <form method="dialog" class="modal-backdrop">
+            <button onclick="closeBulkConfirmModal()">close</button>
+        </form>
+    </dialog>
+
+    <script src="../scripts/nav.js"></script>
+    <script src="../scripts/topnav.js"></script>
+    <script>
+        const API_URL = "https://script.google.com/macros/s/AKfycbwhI1B0aGzDzwthu23R-F_c_Zqb1GEFSUHRMXrP1JFX03D7fxIntTB5-g5cpf__pHtW/exec";
+        const SCHEDULE_HOURS = ['07:00 AM', '08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM', '05:00 PM', '06:00 PM', '07:00 PM', '08:00 PM', '09:00 PM', '10:00 PM', '11:00 PM', '12:00 AM'];
+
+        let sessionsData = [];
+        let cachedClosedSlotsArray = [];
+        let currentView = 'week';
+        let currentDate = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Manila" }));
+        let pendingBulkAction = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const role = String(localStorage.getItem('userRole') || localStorage.getItem('role') || "").trim();
+            if (role !== "2") {
+                window.location.replace("../user-dashboard.html");
+                return;
+            }
+
+            if (typeof window.setActiveNavItem === 'function') {
+                window.setActiveNavItem('teacher-schedule.html');
+            }
+
+            updateLiveDateTimeIndicator();
+            setInterval(updateLiveDateTimeIndicator, 1000);
+            updateBulkActionButtonLabels();
+
+            fetchDashboardData();
+            setInterval(fetchDashboardData, 10000);
+        });
+
+        function updateLiveDateTimeIndicator() {
+            const el = document.getElementById('live-pst-text');
+            if (!el) return;
+            const now = new Date();
+            const datePart = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' });
+            const timePart = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true, timeZone: 'Asia/Manila' });
+            el.textContent = `PST: ${datePart} • ${timePart}`;
+        }
+
+        function updateBulkActionButtonLabels() {
+            const closeLabelEl = document.getElementById('btn-close-all-label');
+            const reopenLabelEl = document.getElementById('btn-reopen-all-label');
+            if (!closeLabelEl || !reopenLabelEl) return;
+
+            if (currentView === 'day') {
+                const isToday = currentDate.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }) === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+                closeLabelEl.textContent = isToday ? 'Close All Today' : 'Close All This Day';
+                reopenLabelEl.textContent = isToday ? 'Re-Open All Today' : 'Re-Open All This Day';
+            } else if (currentView === 'month') {
+                closeLabelEl.textContent = 'Close All This Month';
+                reopenLabelEl.textContent = 'Re-Open All This Month';
+            } else {
+                closeLabelEl.textContent = 'Close All This Week';
+                reopenLabelEl.textContent = 'Re-Open All This Week';
+            }
+        }
+
+        function getTargetDateKeysForActiveView() {
+            const keys = [];
+            if (currentView === 'day') {
+                keys.push(currentDate.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }));
+            } else if (currentView === 'week') {
+                const startOfWeek = new Date(currentDate);
+                const dayOfWeek = startOfWeek.getDay();
+                const diff = startOfWeek.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
+                startOfWeek.setDate(diff);
+                for (let i = 0; i < 7; i++) {
+                    const d = new Date(startOfWeek);
+                    d.setDate(startOfWeek.getDate() + i);
+                    keys.push(d.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }));
+                }
+            } else if (currentView === 'month') {
+                const year = currentDate.getFullYear();
+                const month = currentDate.getMonth();
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                for (let day = 1; day <= daysInMonth; day++) {
+                    keys.push(`${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`);
+                }
+            }
+            return keys;
+        }
+
+        function openBulkActionModal(mode) {
+            const targetDates = getTargetDateKeysForActiveView();
+            if (targetDates.length === 0) return;
+
+            const scopeLabel = currentView === 'day'
+                ? (targetDates[0] === new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }) ? 'Today' : 'Day View')
+                : currentView === 'month'
+                    ? 'Month View'
+                    : 'Week View';
+
+            const periodText = currentView === 'day'
+                ? targetDates[0]
+                : currentView === 'week'
+                    ? `${targetDates[0]} to ${targetDates[targetDates.length - 1]}`
+                    : currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' });
+
+            pendingBulkAction = { mode, targetDates, periodText, scopeLabel };
+
+            const isReopen = mode === 'reopen';
+            const badgeEl = document.getElementById('bulk-modal-scope-badge');
+            const titleEl = document.getElementById('bulk-modal-title');
+            const periodEl = document.getElementById('bulk-modal-period-text');
+            const descEl = document.getElementById('bulk-modal-desc');
+            const iconWrapEl = document.getElementById('bulk-modal-icon-wrap');
+            const iconEl = document.getElementById('bulk-modal-icon');
+            const confirmBtnEl = document.getElementById('btn-confirm-bulk-action');
+            const confirmIconEl = document.getElementById('btn-confirm-bulk-icon');
+            const confirmLabelEl = document.getElementById('btn-confirm-bulk-label');
+
+            if (badgeEl) {
+                badgeEl.textContent = scopeLabel;
+                badgeEl.className = `badge ${isReopen ? 'badge-success' : 'badge-warning'} badge-sm font-extrabold text-white px-2.5 py-1`;
+            }
+            if (titleEl) titleEl.textContent = isReopen ? 'Re-Open Closed Slots?' : 'Close Available Bookings?';
+            if (periodEl) periodEl.textContent = `Period: ${periodText}`;
+            if (descEl) {
+                descEl.textContent = isReopen
+                    ? 'All closed slots in this period will be re-opened so students can book them again.'
+                    : 'All open slots in this period will be marked as closed for new student bookings. Already booked student sessions will remain intact.';
+            }
+            if (iconWrapEl) {
+                iconWrapEl.className = isReopen
+                    ? 'w-12 h-12 rounded-2xl bg-success/15 text-success flex items-center justify-center text-xl shrink-0 border border-success/30'
+                    : 'w-12 h-12 rounded-2xl bg-warning/15 text-warning flex items-center justify-center text-xl shrink-0 border border-warning/30';
+            }
+            if (iconEl) iconEl.className = isReopen ? 'fa-solid fa-lock-open' : 'fa-solid fa-ban';
+            if (confirmBtnEl) {
+                confirmBtnEl.className = `btn ${isReopen ? 'btn-success' : 'btn-warning'} btn-sm sm:btn-md text-white rounded-xl font-extrabold gap-2 px-5 border-none shadow-sm`;
+            }
+            if (confirmIconEl) confirmIconEl.className = isReopen ? 'fa-solid fa-lock-open' : 'fa-solid fa-ban';
+            if (confirmLabelEl) confirmLabelEl.textContent = isReopen ? 'Re-Open Slots' : 'Close Bookings';
+
+            const modal = document.getElementById('bulk-action-confirm-modal');
+            if (modal) modal.showModal();
+        }
+
+        function closeBulkConfirmModal() {
+            pendingBulkAction = null;
+            const modal = document.getElementById('bulk-action-confirm-modal');
+            if (modal) modal.close();
+        }
+
+        async function confirmBulkSlotAction() {
+            if (!pendingBulkAction) return;
+            const { mode, targetDates, periodText } = pendingBulkAction;
+            closeBulkConfirmModal();
+
+            const closeBtn = document.getElementById('btn-close-all-bookings');
+            const reopenBtn = document.getElementById('btn-reopen-all-bookings');
+            if (closeBtn) closeBtn.disabled = true;
+            if (reopenBtn) reopenBtn.disabled = true;
+
+            const updatedSet = new Set(cachedClosedSlotsArray);
+            let affectedCount = 0;
+
+            targetDates.forEach(dateKey => {
+                if (isPastDateKey(dateKey)) return;
+                SCHEDULE_HOURS.forEach(hour => {
+                    const slotKey = `${dateKey}_${normalizeTime(hour)}`;
+                    if (mode === 'reopen') {
+                        if (updatedSet.has(slotKey)) {
+                            updatedSet.delete(slotKey);
+                            affectedCount++;
+                        }
+                    } else {
+                        const booked = getTeacherSessionsForSlot(dateKey, hour).length > 0;
+                        if (!booked && !updatedSet.has(slotKey)) {
+                            updatedSet.add(slotKey);
+                            affectedCount++;
+                        }
+                    }
+                });
+            });
+
+            const newClosedStr = Array.from(updatedSet).join(",");
+            const myName = getActiveTeacherName();
+
+            try {
+                showToast(mode === 'reopen' ? `Re-opening slots for ${periodText}...` : `Closing bookings for ${periodText}...`, "success");
+                const res = await fetchJsonp('updateTeacherClosedSlots', `&teacher=${encodeURIComponent(myName)}&closedSlots=${encodeURIComponent(newClosedStr)}`);
+                if (res && res.status === "success") {
+                    cachedClosedSlotsArray = Array.from(updatedSet);
+                    renderCalendarMatrix();
+                    showToast(
+                        mode === 'reopen'
+                            ? `Re-opened ${affectedCount} slot${affectedCount === 1 ? '' : 's'} for ${periodText}.`
+                            : `Closed ${affectedCount} slot${affectedCount === 1 ? '' : 's'} for ${periodText}.`,
+                        "success"
+                    );
+                } else {
+                    showToast("Failed to save slot changes.", "error");
+                }
+            } catch (err) {
+                showToast("Network error while updating slots.", "error");
+            } finally {
+                if (closeBtn) closeBtn.disabled = false;
+                if (reopenBtn) reopenBtn.disabled = false;
+            }
+        }
+
+        function fetchJsonp(action, extraParams = "") {
+            return new Promise((resolve, reject) => {
+                const callbackName = 'jsonp_cb_' + Math.floor(Math.random() * 1000000);
+                const script = document.createElement('script');
+                script.id = 'jsonp-loader-' + action;
+
+                window[callbackName] = function(data) {
+                    delete window[callbackName];
+                    document.getElementById('jsonp-loader-' + action)?.remove();
+                    resolve(data);
+                };
+
+                script.onerror = function(err) {
+                    delete window[callbackName];
+                    document.getElementById('jsonp-loader-' + action)?.remove();
+                    reject(err);
+                };
+
+                script.src = `${API_URL}?action=${action}&callback=${callbackName}${extraParams}&_cb=${Date.now()}`;
+                document.body.appendChild(script);
+            });
+        }
+
+        async function fetchDashboardData() {
+            try {
+                const data = await fetchJsonp('initDashboard');
+                if (data && data.status === "success") {
+                    sessionsData = Array.isArray(data.schedules) ? data.schedules : [];
+                    
+                    let myName = getActiveTeacherName();
+                    let teacherAcc = (data.accounts || []).find(acc => {
+                        let accName = String(acc.username || "").toLowerCase().trim();
+                        if (accName.startsWith('teacher ')) accName = accName.substring(8).trim();
+                        return accName === myName || myName.includes(accName) || accName.includes(myName);
+                    });
+
+                    if (teacherAcc && teacherAcc.closedSlots) {
+                        cachedClosedSlotsArray = teacherAcc.closedSlots.split(",").map(s => s.trim()).filter(s => s.length > 0);
+                    } else {
+                        cachedClosedSlotsArray = [];
+                    }
+
+                    renderCalendarMatrix();
+                } else {
+                    fetchSessionsSilent();
+                }
+            } catch (err) {
+                fetchSessionsSilent();
+            }
+        }
+
+        function fetchSessionsSilent() {
+            const callbackName = 'silent_sync_' + Math.round(Math.random() * 1000000);
+            window[callbackName] = function(data) {
+                sessionsData = Array.isArray(data) ? data : [];
+                renderCalendarMatrix();
+                delete window[callbackName];
+            };
+
+            const script = document.createElement('script');
+            script.src = `${API_URL}?action=getSessions&callback=${callbackName}&_cb=${Date.now()}`;
+            document.body.appendChild(script);
+        }
+
+        function changeView(viewType) {
+            currentView = viewType;
+            document.querySelectorAll('#btn-view-day, #btn-view-week, #btn-view-month').forEach(b => b.classList.replace('btn-primary', 'btn-ghost'));
+            document.getElementById(`btn-view-${viewType}`).classList.replace('btn-ghost', 'btn-primary');
+            updateBulkActionButtonLabels();
+            renderCalendarMatrix();
+        }
+
+        function navigateCalendar(direction) {
+            if (direction === 0) {
+                currentDate = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Manila" }));
+            } else {
+                if (currentView === 'day') currentDate.setDate(currentDate.getDate() + direction);
+                else if (currentView === 'week') currentDate.setDate(currentDate.getDate() + (direction * 7));
+                else if (currentView === 'month') currentDate.setMonth(currentDate.getMonth() + direction);
+            }
+            updateBulkActionButtonLabels();
+            renderCalendarMatrix();
+        }
+
+        function parseLocalDateKey(dateInput) {
+            if (!dateInput) return "";
+            let str = String(dateInput).trim();
+            if (str.includes('T')) str = str.split('T')[0];
+            const parts = str.split(/[-/]/);
+            if (parts.length === 3) {
+                if (parts[0].length === 4) return `${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
+                else return `${parts[2]}-${parts[0].padStart(2, '0')}-${parts[1].padStart(2, '0')}`;
+            }
+            const d = new Date(str);
+            if (!isNaN(d.getTime())) return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+            return str;
+        }
+
+        function getActiveTeacherName() {
+            let myName = (localStorage.getItem('teacherName') || localStorage.getItem('username') || "Teacher").toLowerCase().trim();
+            if (myName.startsWith('teacher ')) myName = myName.substring(8).trim();
+            return myName;
+        }
+
+        function normalizeTime(timeStr) {
+            if (!timeStr) return "";
+            let raw = String(timeStr).toUpperCase().trim();
+            if (/^\d{2}:\d{2}/.test(raw) && !raw.includes('AM') && !raw.includes('PM')) {
+                let parts = raw.split(':');
+                let h = parseInt(parts[0], 10);
+                let m = parts[1];
+                let ampm = h >= 12 ? 'PM' : 'AM';
+                h = h % 12 || 12;
+                return `${String(h).padStart(2, '0')}:${m} ${ampm}`;
+            }
+            const match = raw.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/);
+            if (match) {
+                return `${match[1].padStart(2, '0')}:${match[2]} ${match[3]}`;
+            }
+            return raw;
+        }
+
+        function getTeacherSessionsForSlot(dateKey, hourStr) {
+            let myName = getActiveTeacherName();
+            const targetTime = normalizeTime(hourStr);
+
+            return sessionsData.filter(s => {
+                let tName = String(s.Teacher || s.teacher || "").toLowerCase().trim();
+                if (tName.startsWith('teacher ')) tName = tName.substring(8).trim();
+                
+                const sDate = parseLocalDateKey(String(s.Date || s.date || s.sessionDate || ""));
+                const sTime = normalizeTime(String(s.Time || s.time || s.sessionTime || ""));
+
+                const isMatch = tName === myName || myName.includes(tName) || tName.includes(myName);
+                return isMatch && sDate === dateKey && sTime === targetTime;
+            });
+        }
+
+        function getDayBookings(dateKey) {
+            const uniqueBookings = [];
+            const seen = new Set();
+            SCHEDULE_HOURS.forEach(h => {
+                getTeacherSessionsForSlot(dateKey, h).forEach(session => {
+                    const key = JSON.stringify([
+                        session.Student || session.student || '',
+                        session.Lesson || session.lesson || '',
+                        session.Time || session.time || session.sessionTime || h,
+                        session.Date || session.date || session.sessionDate || dateKey
+                    ]);
+                    if (!seen.has(key)) {
+                        seen.add(key);
+                        uniqueBookings.push(session);
+                    }
+                });
+            });
+            return uniqueBookings;
+        }
+
+        function formatCounterText(label, count, periodPhrase) {
+            const bookingWord = count === 1 ? 'total booking' : 'total bookings';
+            return `
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-base-200 border border-base-300 font-extrabold text-xs sm:text-sm text-base-content">
+                    <i class="fa-regular fa-calendar text-primary"></i>
+                    ${label}
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/12 text-primary font-extrabold text-xs sm:text-sm border border-primary/25 shadow-2xs">
+                    <i class="fa-solid fa-calendar-check text-xs"></i>
+                    ${count} ${bookingWord}
+                </span>
+                <span class="text-xs sm:text-sm font-semibold text-base-content/75">${periodPhrase}</span>
+            `;
+        }
+
+        function getTodayManilaKey() {
+            return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+        }
+
+        function isPastDateKey(dateKey) {
+            return String(dateKey) < getTodayManilaKey();
+        }
+
+        function isSlotClosed(dateKey, hourStr) {
+            const targetTime = normalizeTime(hourStr);
+            const slotKey = `${dateKey}_${targetTime}`;
+            return cachedClosedSlotsArray.includes(slotKey);
+        }
+
+        async function toggleHourClosure(dateKey, hourStr) {
+            if (isPastDateKey(dateKey)) {
+                showToast("Past dates are locked and cannot be opened or closed.", "error");
+                return;
+            }
+            let myName = getActiveTeacherName();
+            const normHour = normalizeTime(hourStr);
+            const slotKey = `${dateKey}_${normHour}`;
+
+            try {
+                showToast("Updating hour availability...", "success");
+                const res = await fetchJsonp('toggleClosedHour', `&teacher=${encodeURIComponent(myName)}&date=${encodeURIComponent(dateKey)}&hour=${encodeURIComponent(normHour)}`);
+                
+                if (res && res.status === "success") {
+                    if (res.actionStatus === "closed") {
+                        if (!cachedClosedSlotsArray.includes(slotKey)) cachedClosedSlotsArray.push(slotKey);
+                        showToast(`Hour ${hourStr} on ${dateKey} CLOSED for bookings.`, "success");
+                    } else {
+                        cachedClosedSlotsArray = cachedClosedSlotsArray.filter(k => k !== slotKey);
+                        showToast(`Hour ${hourStr} on ${dateKey} OPENED for bookings.`, "success");
+                    }
+                    renderCalendarMatrix();
+                } else {
+                    showToast("Failed to update hour status.", "error");
+                }
+            } catch(err) {
+                showToast("Network error updating hour status.", "error");
+            }
+        }
+
+
+        function updateScheduleKpiStrip(bookedCount, openCount, closedCount) {
+            const bEl = document.getElementById('sched-kpi-booked');
+            const oEl = document.getElementById('sched-kpi-open');
+            const cEl = document.getElementById('sched-kpi-closed');
+            if (bEl) bEl.textContent = String(bookedCount);
+            if (oEl) oEl.textContent = String(openCount);
+            if (cEl) cEl.textContent = String(closedCount);
+        }
+
+        function renderCalendarMatrix() {
+            const container = document.getElementById('grid-container');
+            const subtitleEl = document.getElementById('subtitle-info');
+            if (!container) return;
+
+            if (currentView === 'week') renderWeekView(container, subtitleEl);
+            else if (currentView === 'day') renderDayView(container, subtitleEl);
+            else if (currentView === 'month') renderMonthView(container, subtitleEl);
+        }
+
+        function renderWeekView(container, subtitleEl) {
+            const startOfWeek = new Date(currentDate);
+            const dayOfWeek = startOfWeek.getDay();
+            const diff = startOfWeek.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
+            startOfWeek.setDate(diff);
+
+            let weekDays = [];
+            for (let i = 0; i < 7; i++) {
+                let d = new Date(startOfWeek);
+                d.setDate(startOfWeek.getDate() + i);
+                weekDays.push(d);
+            }
+
+            const startStr = weekDays[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            const endStr = weekDays[6].toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+
+            let totalBookings = 0;
+            weekDays.forEach(d => {
+                const dateKey = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+                totalBookings += getDayBookings(dateKey).length;
+            });
+
+            let weekOpen = 0, weekClosed = 0;
+            weekDays.forEach(d => {
+                const dateKey = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+                if (isPastDateKey(dateKey)) return;
+                SCHEDULE_HOURS.forEach(h => {
+                    if (getTeacherSessionsForSlot(dateKey, h).length === 0) {
+                        if (isSlotClosed(dateKey, h)) weekClosed++;
+                        else weekOpen++;
+                    }
+                });
+            });
+            updateScheduleKpiStrip(totalBookings, weekOpen, weekClosed);
+            subtitleEl.innerHTML = formatCounterText(`${startStr} - ${endStr}`, totalBookings, 'this week.');
+
+            let html = `
+                <table class="table table-pin-rows table-zebra text-center w-full border-collapse">
+                    <thead>
+                        <tr class="text-base-content text-xs uppercase font-extrabold">
+                            <th class="w-32 border-r border-base-300 py-3 bg-base-200 sticky top-0 z-20 shadow-xs">
+                                <div>Time</div>
+                                <div class="text-[10px] font-bold opacity-65">PST</div>
+                            </th>
+                            ${weekDays.map(d => {
+                                const dateKey = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+                                const isToday = todayKey === dateKey;
+                                const dayCount = getDayBookings(dateKey).length;
+                                return `
+                                    <th class="border-r border-base-300 py-3 bg-base-200 sticky top-0 z-20 shadow-xs ${isToday ? '!bg-primary text-primary-content font-black' : ''}">
+                                        <div class="text-xs tracking-wider">${d.toLocaleDateString('en-US', { weekday: 'short' })}</div>
+                                        <div class="inline-flex items-center gap-1.5 mt-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold ${isToday ? 'bg-base-100 text-primary shadow-2xs' : 'bg-base-100/90 text-base-content border border-base-300'}">
+                                            <span>${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+                                            ${dayCount > 0 ? `<span class="px-1.5 py-0.2 rounded-full text-[10px] font-black ${isToday ? 'bg-primary text-primary-content' : 'bg-primary/15 text-primary'}">${dayCount}</span>` : ''}
+                                        </div>
+                                    </th>
+                                `;
+                            }).join('')}
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            SCHEDULE_HOURS.forEach(hour => {
+                const dayLabel = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
+                html += `<tr><th class="bg-base-200/60 text-xs border-r border-base-300 font-extrabold py-3 text-base-content">
+                    <div>${hour}</div>
+                </th>`;
+                weekDays.forEach(d => {
+                    const dateKey = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+                    const matches = getTeacherSessionsForSlot(dateKey, hour);
+                    const closed = isSlotClosed(dateKey, hour);
+
+                    if (matches.length > 0) {
+                        html += `<td class="border-r border-base-300 p-2 bg-primary/10 space-y-1.5 align-middle">`;
+                        matches.forEach(m => {
+                            const student = m.Student || m.student || 'Student';
+                            const lesson = m.Lesson || m.lesson || 'Class';
+                            const timeStr = m.Time || m.time || m.sessionTime || hour;
+                            const link = m.Link || m.link || '#';
+                            html += `
+                                <div class="sched-booked-card p-2.5 rounded-xl shadow-sm text-left">
+                                    <div class="flex justify-between items-center gap-1">
+                                        <span class="badge badge-primary badge-xs font-bold text-white px-2">Booked</span>
+                                        <span class="text-[10px] font-extrabold text-primary">${dayLabel(d)} • ${timeStr}</span>
+                                    </div>
+                                    <div class="text-xs font-extrabold mt-1 text-primary truncate"><i class="fa-solid fa-user-graduate text-[10px]"></i> ${student}</div>
+                                    <div class="text-[11px] font-semibold text-base-content/85 truncate mt-0.5"><i class="fa-solid fa-book text-[10px] opacity-70"></i> ${lesson}</div>
+                                    ${link && link !== '#' ? `<a href="${link}" target="_blank" class="btn btn-xs btn-success text-white w-full mt-2 font-bold"><i class="fa-solid fa-video"></i> Join Meet</a>` : ''}
+                                </div>
+                            `;
+                        });
+                        html += `</td>`;
+                    } else if (isPastDateKey(dateKey)) {
+                        html += `
+                            <td class="border-r border-base-300 p-2 bg-base-200/80 text-base-content/45 opacity-70 cursor-not-allowed select-none align-middle" title="Past date - locked">
+                                <div class="text-[10px] font-bold text-base-content/45 mb-0.5">${dayLabel(d)} • ${hour}</div>
+                                <span class="text-xs font-bold text-base-content/45 block">Past Date</span>
+                            </td>`;
+                    } else if (closed) {
+                        html += `
+                            <td class="border-r border-base-300 p-2 bg-warning/30 hover:bg-warning/40 cursor-pointer transition-all align-middle" onclick="toggleHourClosure('${dateKey}', '${hour}')" title="Click to Open Hour">
+                                <div class="text-[10px] font-extrabold text-base-content/75 mb-1">${dayLabel(d)} • ${hour}</div>
+                                <div class="badge badge-warning font-black text-white px-3 py-2 shadow-xs border border-warning/50 rounded-lg">
+                                    <i class="fa-solid fa-ban mr-1"></i> CLOSED
+                                </div>
+                                <div class="text-[10px] text-warning-content font-extrabold mt-1 underline">Click to Re-open</div>
+                            </td>`;
+                    } else {
+                        html += `
+                            <td class="border-r border-base-300 p-2 bg-success/5 hover:bg-success/15 transition-all align-middle">
+                                <div class="text-[10px] font-bold text-base-content/60 mb-0.5">${dayLabel(d)} • ${hour}</div>
+                                <span class="text-xs text-success font-extrabold block mb-1 tracking-wide">Available</span>
+                                <button onclick="toggleHourClosure('${dateKey}', '${hour}')" class="btn btn-xs btn-warning btn-outline font-bold text-[10px] rounded-lg px-2 shadow-xs">
+                                    <i class="fa-solid fa-lock text-[9px]"></i> Close Hour
+                                </button>
+                            </td>`;
+                    }
+                });
+                html += `</tr>`;
+            });
+
+            html += `</tbody></table>`;
+            container.innerHTML = html;
+        }
+
+        function renderDayView(container, subtitleEl) {
+            const dateFormatted = currentDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' });
+            const dateKey = currentDate.toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+            const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+            const isToday = dateKey === todayKey;
+            const totalDayBookings = getDayBookings(dateKey).length;
+
+            let dayOpen = 0, dayClosed = 0;
+            if (!isPastDateKey(dateKey)) {
+                SCHEDULE_HOURS.forEach(h => {
+                    if (getTeacherSessionsForSlot(dateKey, h).length === 0) {
+                        if (isSlotClosed(dateKey, h)) dayClosed++;
+                        else dayOpen++;
+                    }
+                });
+            }
+            updateScheduleKpiStrip(totalDayBookings, dayOpen, dayClosed);
+            subtitleEl.innerHTML = `
+                ${formatCounterText(dateFormatted, totalDayBookings, 'today.')}
+                ${isToday ? `<span class="badge badge-primary badge-sm font-extrabold text-white px-2.5 py-1">Today</span>` : ''}
+            `;
+
+            let html = `<div class="p-6 space-y-3 max-w-3xl mx-auto w-full">`;
+            SCHEDULE_HOURS.forEach(hour => {
+                const matches = getTeacherSessionsForSlot(dateKey, hour);
+                const closed = isSlotClosed(dateKey, hour);
+
+                if (matches.length > 0) {
+                    matches.forEach(m => {
+                        const student = m.Student || m.student || 'Student';
+                        const lesson = m.Lesson || m.lesson || 'Class';
+                        const timeStr = m.Time || m.time || m.sessionTime || hour;
+                        const link = m.Link || m.link || '';
+                        html += `
+                            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-base-100 p-4 rounded-2xl border border-primary/30 shadow-sm gap-4">
+                                <div class="space-y-1">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="badge badge-primary font-extrabold text-xs px-3 py-1.5 text-white"><i class="fa-regular fa-clock mr-1"></i> ${timeStr}</span>
+                                        <span class="badge badge-outline badge-primary font-bold text-xs px-2.5 py-1"><i class="fa-regular fa-calendar mr-1"></i> ${dateFormatted}</span>
+                                        <span class="font-extrabold text-base text-base-content">${lesson}</span>
+                                    </div>
+                                    <p class="text-xs font-semibold text-base-content/80 pl-1">Student: <strong class="text-primary font-extrabold">${student}</strong></p>
+                                </div>
+                                ${link ? `<a href="${link}" target="_blank" class="btn btn-primary btn-sm font-bold gap-2 rounded-xl px-4"><i class="fa-solid fa-video"></i> Join Meet</a>` : '<span class="badge badge-warning badge-sm font-bold">No Link Yet</span>'}
+                            </div>
+                        `;
+                    });
+                } else if (isPastDateKey(dateKey)) {
+                    html += `
+                        <div class="flex justify-between items-center bg-base-200/80 text-base-content/45 opacity-70 cursor-not-allowed select-none p-4 rounded-2xl border border-base-300 shadow-xs">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="badge badge-ghost font-bold text-xs px-3 py-1.5 rounded-lg text-base-content/50"><i class="fa-regular fa-clock mr-1"></i> ${hour}</span>
+                                <span class="badge badge-ghost font-bold text-xs text-base-content/50">${dateFormatted}</span>
+                                <span class="font-bold text-sm text-base-content/50">Past Date</span>
+                            </div>
+                        </div>`;
+                } else if (closed) {
+                    html += `
+                        <div class="flex justify-between items-center bg-warning/20 p-4 rounded-2xl border border-warning/40 shadow-xs">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="badge badge-warning font-black text-white px-3 py-1.5 rounded-lg"><i class="fa-solid fa-ban mr-1"></i> CLOSED (${hour})</span>
+                                <span class="badge badge-ghost font-bold text-xs">${dateFormatted}</span>
+                                <span class="font-extrabold text-sm text-base-content">Unavailable for bookings</span>
+                            </div>
+                            <button onclick="toggleHourClosure('${dateKey}', '${hour}')" class="btn btn-sm btn-warning font-bold shadow-xs">Re-open Hour</button>
+                        </div>`;
+                } else {
+                    html += `
+                        <div class="flex justify-between items-center bg-base-100 p-4 rounded-2xl border border-base-300 shadow-xs">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="badge badge-success font-extrabold text-white px-3 py-1.5 rounded-lg"><i class="fa-regular fa-clock mr-1"></i> ${hour}</span>
+                                <span class="badge badge-ghost font-bold text-xs">${dateFormatted}</span>
+                                <span class="text-sm font-extrabold text-success">Open & Available</span>
+                            </div>
+                            <button onclick="toggleHourClosure('${dateKey}', '${hour}')" class="btn btn-sm btn-outline btn-warning font-bold shadow-xs">Close Hour</button>
+                        </div>`;
+                }
+            });
+            html += `</div>`;
+            container.innerHTML = html;
+        }
+
+        function renderMonthView(container, subtitleEl) {
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            const monthLabel = currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'Asia/Manila' });
+            const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            let monthTotalBookings = 0;
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                monthTotalBookings += getDayBookings(dateKey).length;
+            }
+
+            let monthOpen = 0, monthClosed = 0;
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                if (isPastDateKey(dateKey)) continue;
+                SCHEDULE_HOURS.forEach(h => {
+                    if (getTeacherSessionsForSlot(dateKey, h).length === 0) {
+                        if (isSlotClosed(dateKey, h)) monthClosed++;
+                        else monthOpen++;
+                    }
+                });
+            }
+            updateScheduleKpiStrip(monthTotalBookings, monthOpen, monthClosed);
+            subtitleEl.innerHTML = formatCounterText(monthLabel, monthTotalBookings, 'this month.');
+
+            let html = `
+                <table class="table text-center w-full border-collapse h-full">
+                    <thead>
+                        <tr class="bg-base-200 text-xs uppercase font-extrabold">
+                            <th class="border border-base-300 py-3">Sun</th><th class="border border-base-300 py-3">Mon</th><th class="border border-base-300 py-3">Tue</th>
+                            <th class="border border-base-300 py-3">Wed</th><th class="border border-base-300 py-3">Thu</th><th class="border border-base-300 py-3">Fri</th><th class="border border-base-300 py-3">Sat</th>
+                        </tr>
+                    </thead>
+                    <tbody><tr>
+            `;
+
+            let dayCount = 1;
+            for (let i = 0; i < 42; i++) {
+                if (i >= firstDay && dayCount <= daysInMonth) {
+                    const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayCount).padStart(2, '0')}`;
+                    const isToday = todayKey === dateKey;
+                    const isPast = isPastDateKey(dateKey);
+                    const daySessions = getDayBookings(dateKey);
+
+                    html += `
+                        <td class="border border-base-300 h-24 align-top p-2 cursor-pointer transition-all ${isPast ? 'bg-base-200/80 text-base-content/45 opacity-70 hover:bg-base-200' : (isToday ? 'bg-primary/10 ring-2 ring-inset ring-primary/50 hover:bg-primary/15' : 'hover:bg-primary/5')}" onclick="currentDate = new Date('${dateKey}T00:00:00'); updateBulkActionButtonLabels(); changeView('day');">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="inline-flex items-center justify-center min-w-6 h-6 px-1.5 rounded-full text-xs font-black ${isToday ? 'bg-primary text-primary-content shadow-xs' : 'text-base-content bg-base-200/80'}">${dayCount}</span>
+                                <span class="text-[10px] font-bold ${isToday ? 'text-primary font-black uppercase' : 'text-base-content/55'}">${isToday ? 'Today' : monthLabel.split(' ')[0]}</span>
+                            </div>
+                            ${daySessions.length > 0
+                                ? `<div class="mt-2 badge badge-primary badge-sm font-extrabold text-white px-2.5 py-2 shadow-2xs">${daySessions.length} ${daySessions.length === 1 ? 'booking' : 'bookings'}</div>`
+                                : `<div class="mt-2 text-[11px] font-bold text-base-content/50">No bookings</div>`}
+                        </td>`;
+                    dayCount++;
+                } else {
+                    html += `<td class="border border-base-300 bg-base-200/20 h-24"></td>`;
+                }
+                if ((i + 1) % 7 === 0 && i < 41) html += `</tr><tr>`;
+            }
+            html += `</tr></tbody></table>`;
+            container.innerHTML = html;
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = `alert ${type === 'success' ? 'alert-success' : 'alert-error'} text-white shadow-lg text-xs py-3 rounded-xl`;
+            toast.innerHTML = `<span><i class="fa-solid ${type === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation'} mr-2"></i>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 3500);
+        }
+    </script>
+</body>
+</html>

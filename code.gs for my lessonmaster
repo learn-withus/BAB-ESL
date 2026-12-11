@@ -1,0 +1,594 @@
+const SPREADSHEET_ID = "1E8wxBq6oMrzg0T0p7cjgVyQFtgmTdgXHIpZVMHCvV-M";
+const MASTER_SHEET_NAME = "LessonsMaster";
+const CHUNK_SIZE = 45000;
+const DEFAULT_SEQUENCE = [
+  "WARM_UP",
+  "VOCABULARY",
+  "READING_ACTIVITY",
+  "LISTENING_ACTIVITY",
+  "RESOURCES",
+  "SPEAKING_PRACTICE",
+  "QUIZ_PRACTICE"
+];
+
+function doGet(e) {
+  const params = (e && e.parameter) || {};
+  const action = String(params.action || "").trim();
+  const callback = String(params.callback || "").trim();
+  try {
+    let result;
+    switch (action) {
+      case "listBooks": result = handleListBooks(); break;
+      case "listLessonTopics": result = handleListLessonTopics(); break;
+      case "getBookData": result = handleGetBookData(params.bookKey || params.book || ""); break;
+      case "getBookCover": result = handleGetBookCover(params.bookKey || ""); break;
+      case "reorderLessons": result = handleReorderLessons(params.bookKey || "", params.lessonIds || "[]"); break;
+      default: result = { status: "error", message: "Unknown action: " + action };
+    }
+    return respond(result, callback);
+  } catch (err) {
+    return respond({ status: "error", message: err.message || String(err) }, callback);
+  }
+}
+
+function doPost(e) {
+  try {
+    const params = readPostParams(e);
+    const action = String(params.action || "").trim();
+    let result;
+    switch (action) {
+      case "createBook": result = handleCreateBook(params); break;
+      case "saveBook": result = handleSaveBook(params); break;
+      case "deleteBook": result = handleDeleteBook(params.bookKey || ""); break;
+      case "saveBookSection": result = handleSaveBookSection(params.bookKey || "", params.section || "", params.payload || {}); break;
+      case "saveLesson": result = handleSaveLesson(params.bookKey || "", params.lesson || params.payload || {}); break;
+      case "deleteLesson": result = handleDeleteLesson(params.bookKey || "", params.lessonId || ""); break;
+      case "reorderLessons": result = handleReorderLessons(params.bookKey || "", params.lessonIds || []); break;
+      default: result = { status: "error", message: "Unknown POST action: " + action };
+    }
+    return respond(result, "");
+  } catch (err) {
+    return respond({ status: "error", message: err.message || String(err) }, "");
+  }
+}
+
+function readPostParams(e) {
+  let params = {};
+  if (e && e.parameter) params = Object.assign({}, e.parameter);
+  const raw = e && e.postData && e.postData.contents ? e.postData.contents : "";
+  if (raw) {
+    try {
+      params = Object.assign(params, JSON.parse(raw));
+    } catch (_) {
+      // HTML form submissions are exposed through e.parameter. This fallback
+      // also supports a URL-encoded request body when the runtime omits it.
+      raw.split("&").forEach(function(pair) {
+        const parts = pair.split("=");
+        if (parts.length) {
+          const key = decodeURIComponent(parts[0].replace(/\+/g, " "));
+          const value = decodeURIComponent((parts.slice(1).join("=") || "").replace(/\+/g, " "));
+          if (key && params[key] === undefined) params[key] = value;
+        }
+      });
+    }
+  }
+  if (typeof params.payload === "string" && params.payload) {
+    const payload = parseSafe(params.payload, null);
+    if (payload && typeof payload === "object") {
+      params = Object.assign(params, payload);
+      params.payload = payload;
+    }
+  }
+  return params;
+}
+
+function respond(data, callback) {
+  const json = JSON.stringify(data);
+  if (callback) {
+    return ContentService.createTextOutput(callback + "(" + json + ");")
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+}
+
+const SHEET_HEADER_ROW = ["bookKey", "bookTitle", "levels", "sectionType", "content", "updatedAt"];
+const MAX_ROWS_PER_DATA_SHEET = 12000;
+
+function getMasterSheet() {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  let sheet = ss.getSheetByName(MASTER_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(MASTER_SHEET_NAME);
+    sheet.appendRow(SHEET_HEADER_ROW);
+  } else if (sheet.getLastRow() === 0) {
+    sheet.appendRow(SHEET_HEADER_ROW);
+  }
+  return sheet;
+}
+
+function getAllMasterSheets() {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const primary = getMasterSheet();
+  const sheets = [primary];
+  ss.getSheets().forEach(function(s) {
+    const name = s.getName();
+    if (name !== MASTER_SHEET_NAME && name.indexOf(MASTER_SHEET_NAME + "_") === 0) {
+      if (s.getLastRow() === 0) s.appendRow(SHEET_HEADER_ROW);
+      sheets.push(s);
+    }
+  });
+  return sheets;
+}
+
+function getWritableMasterSheet() {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const sheets = getAllMasterSheets();
+  for (let i = 0; i < sheets.length; i++) {
+    const s = sheets[i];
+    const usedCells = Math.max(1, s.getLastRow()) * Math.max(6, s.getLastColumn());
+    if (s.getLastRow() < MAX_ROWS_PER_DATA_SHEET && usedCells < 8500000) {
+      return s;
+    }
+  }
+  let idx = 2;
+  while (ss.getSheetByName(MASTER_SHEET_NAME + "_" + idx)) {
+    idx++;
+  }
+  const nextSheet = ss.insertSheet(MASTER_SHEET_NAME + "_" + idx);
+  nextSheet.appendRow(SHEET_HEADER_ROW);
+  return nextSheet;
+}
+
+function slugify(str) {
+  return String(str || "").toLowerCase().trim()
+    .replace(/\.html?$/i, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function parseSafe(value, fallback) {
+  if (!value) return fallback;
+  if (typeof value === "object") return value;
+  try { return JSON.parse(String(value)); } catch (_) { return fallback; }
+}
+
+function normalizeSectionsObject(rawSections) {
+  const out = {};
+  const src = rawSections && typeof rawSections === "object" ? rawSections : {};
+  DEFAULT_SEQUENCE.forEach(function(part) { out[part] = String(src[part] || ""); });
+  Object.keys(src).forEach(function(key) {
+    if (!Object.prototype.hasOwnProperty.call(out, key)) out[key] = String(src[key] || "");
+  });
+  return out;
+}
+
+function normalizeSequence(rawSequence) {
+  const src = Array.isArray(rawSequence) ? rawSequence : DEFAULT_SEQUENCE;
+  const seen = {};
+  const result = [];
+  src.forEach(function(part) {
+    const key = String(part || "").trim().toUpperCase();
+    if (key && /^[A-Z0-9_ -]{1,60}$/.test(key) && !seen[key]) {
+      seen[key] = true;
+      result.push(key);
+    }
+  });
+  return result.length ? result : DEFAULT_SEQUENCE.slice();
+}
+
+function normalizeLessonsArray(rawLessons) {
+  if (!Array.isArray(rawLessons)) return [];
+  return rawLessons.map(function(item, idx) {
+    const lesson = item && typeof item === "object" ? item : {};
+    return {
+      id: String(lesson.id || ("lesson-" + (idx + 1))),
+      title: String(lesson.title || ("Lesson " + (idx + 1))),
+      summary: String(lesson.summary || ""),
+      sequence: normalizeSequence(lesson.sequence),
+      sections: normalizeSectionsObject(lesson.sections),
+      outlineHtml: String(lesson.outlineHtml || ""),
+      coverSrc: String(lesson.coverSrc || ""),
+      resources: Array.isArray(lesson.resources) ? lesson.resources : []
+    };
+  });
+}
+
+function buildBooksIndex(sheet, includeCoverData, filterBookKey) {
+  const shouldIncludeCoverData = includeCoverData !== false;
+  const targetFilterKey = filterBookKey ? slugify(filterBookKey) : "";
+  const sheets = getAllMasterSheets();
+  const map = {};
+  const chunkPrefixes = { OUTLINE: true, LESSONS: true, COVER: true };
+  const chunks = {};
+
+  sheets.forEach(function(s) {
+    const lastRow = s.getLastRow();
+    if (lastRow < 2) return;
+    const rows = s.getRange(1, 1, lastRow, 6).getValues();
+    for (let i = 1; i < rows.length; i++) {
+      const key = slugify(rows[i][0]);
+      if (!key) continue;
+      if (targetFilterKey && key !== targetFilterKey) continue;
+      const title = String(rows[i][1] || key);
+      const levels = Number(rows[i][2] || 1);
+      const section = String(rows[i][3] || "").toUpperCase();
+      const content = String(rows[i][4] || "");
+      const updatedAt = String(rows[i][5] || "");
+
+      if (!map[key]) {
+        map[key] = {
+          bookKey: key, title: title, category: "Fundamental skills", difficulty: "Fundamental skills",
+          levels: levels, description: "", coverSrc: "", coverDataUrl: "", hasCoverData: false,
+          outlineHtml: "", sequence: DEFAULT_SEQUENCE.slice(), resources: [], lessons: [], updatedAt: updatedAt
+        };
+        chunks[key] = { OUTLINE: [], LESSONS: [], COVER: [] };
+      }
+
+      map[key].title = title || map[key].title;
+      map[key].levels = levels || map[key].levels;
+      map[key].updatedAt = updatedAt || map[key].updatedAt;
+
+      if (section === "INFO") {
+        const info = parseSafe(content, {});
+        const cat = info.category || info.difficulty || map[key].category;
+        map[key].category = cat;
+        map[key].difficulty = cat;
+        map[key].description = String(info.description || "");
+        map[key].coverSrc = String(info.coverSrc || "");
+      } else if (section === "SEQUENCE") {
+        map[key].sequence = normalizeSequence(parseSafe(content, DEFAULT_SEQUENCE));
+      } else if (section === "RESOURCES") {
+        map[key].resources = parseSafe(content, []);
+      } else {
+        Object.keys(chunkPrefixes).forEach(function(prefix) {
+          if (section === prefix || section.indexOf(prefix + "_") === 0) {
+            if (prefix === "COVER" && !shouldIncludeCoverData) {
+              map[key].hasCoverData = true;
+              return;
+            }
+            const idxText = section === prefix ? "0" : section.substring(prefix.length + 1);
+            chunks[key][prefix].push({ idx: Number(idxText) || 0, text: content });
+          }
+        });
+      }
+    }
+  });
+
+  Object.keys(map).forEach(function(key) {
+    Object.keys(chunks[key]).forEach(function(prefix) {
+      chunks[key][prefix].sort(function(a, b) { return a.idx - b.idx; });
+    });
+    map[key].outlineHtml = chunks[key].OUTLINE.map(function(part) { return part.text; }).join("");
+    const lessonsJson = chunks[key].LESSONS.map(function(part) { return part.text; }).join("");
+    map[key].lessons = normalizeLessonsArray(parseSafe(lessonsJson, []));
+    map[key].coverDataUrl = shouldIncludeCoverData
+      ? chunks[key].COVER.map(function(part) { return part.text; }).join("")
+      : "";
+    map[key].hasCoverData = map[key].hasCoverData || !!map[key].coverDataUrl;
+  });
+  return map;
+}
+
+function handleListBooks() {
+  // The library needs cover flags and lesson counts, not the large base64 image.
+  const map = buildBooksIndex(getMasterSheet(), false);
+  const books = Object.keys(map).map(function(key) {
+    const book = map[key];
+    return {
+      bookKey: book.bookKey, title: book.title, category: book.category,
+      difficulty: book.difficulty, levels: book.levels, description: book.description,
+      coverSrc: book.coverSrc, hasCoverData: book.hasCoverData,
+      lessonCount: book.lessons.length, updatedAt: book.updatedAt
+    };
+  });
+  books.sort(function(a, b) { return a.title.localeCompare(b.title); });
+  return { status: "success", books: books };
+}
+
+function handleGetBookData(bookKey) {
+  const cleanKey = slugify(bookKey);
+  const map = buildBooksIndex(getMasterSheet(), true, cleanKey);
+  if (!map[cleanKey]) return { status: "error", message: "Book not found: " + cleanKey };
+  return { status: "success", book: map[cleanKey] };
+}
+
+function handleGetBookCover(bookKey) {
+  const cleanKey = slugify(bookKey);
+  if (!cleanKey) return { status: "error", message: "Book key is required." };
+  const sheets = getAllMasterSheets();
+  const chunks = [];
+  let found = false;
+  let coverSrc = "";
+  sheets.forEach(function(s) {
+    const lastRow = s.getLastRow();
+    if (lastRow < 2) return;
+    const rows = s.getRange(1, 1, lastRow, 6).getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (slugify(rows[i][0]) !== cleanKey) continue;
+      found = true;
+      const section = String(rows[i][3] || "").toUpperCase();
+      if (section === "INFO") {
+        const info = parseSafe(String(rows[i][4] || ""), {});
+        coverSrc = String(info.coverSrc || "");
+      } else if (section === "COVER" || section.indexOf("COVER_") === 0) {
+        const idx = section === "COVER" ? 0 : (Number(section.substring(6)) || 0);
+        chunks.push({ idx: idx, text: String(rows[i][4] || "") });
+      }
+    }
+  });
+  if (!found) return { status: "error", message: "Book not found: " + cleanKey };
+  chunks.sort(function(a, b) { return a.idx - b.idx; });
+  return { status: "success", coverDataUrl: chunks.map(function(part) { return part.text; }).join(""), coverSrc: coverSrc };
+}
+
+function handleListLessonTopics() {
+  const map = buildBooksIndex(getMasterSheet(), false);
+  const topics = [];
+  Object.keys(map).forEach(function(bookKey) {
+    const book = map[bookKey];
+    (book.lessons || []).forEach(function(lesson) {
+      topics.push({
+        bookKey: book.bookKey,
+        bookTitle: book.title,
+        lessonId: lesson.id,
+        lessonTitle: lesson.title
+      });
+    });
+  });
+  topics.sort(function(a, b) {
+    const bookOrder = a.bookTitle.localeCompare(b.bookTitle);
+    return bookOrder || a.lessonTitle.localeCompare(b.lessonTitle);
+  });
+  return { status: "success", topics: topics };
+}
+
+function upsertSectionRow(sheet, bookKey, bookTitle, levels, sectionType, contentStr) {
+  const now = new Date().toISOString();
+  const target = String(sectionType || "").toUpperCase();
+  const sheets = getAllMasterSheets();
+  for (let sIdx = 0; sIdx < sheets.length; sIdx++) {
+    const s = sheets[sIdx];
+    const lastRow = s.getLastRow();
+    if (lastRow < 2) continue;
+    const rows = s.getRange(1, 1, lastRow, 6).getValues();
+    for (let i = 1; i < rows.length; i++) {
+      if (slugify(rows[i][0]) === bookKey && String(rows[i][3]).toUpperCase() === target) {
+        s.getRange(i + 1, 2, 1, 5).setValues([[bookTitle, levels, target, contentStr, now]]);
+        return now;
+      }
+    }
+  }
+  const targetSheet = getWritableMasterSheet();
+  targetSheet.appendRow([bookKey, bookTitle, levels, target, contentStr, now]);
+  return now;
+}
+
+function saveChunkedPrefix(sheet, bookKey, bookTitle, levels, prefix, fullText) {
+  const now = new Date().toISOString();
+  const upperPrefix = String(prefix).toUpperCase();
+  const sheets = getAllMasterSheets();
+  sheets.forEach(function(s) {
+    const lastRow = s.getLastRow();
+    if (lastRow < 2) return;
+    const rows = s.getRange(1, 1, lastRow, 6).getValues();
+    for (let i = rows.length - 1; i >= 1; i--) {
+      const rowKey = String(rows[i][0] || "").trim();
+      const rowSection = String(rows[i][3] || "").toUpperCase();
+      if (slugify(rowKey) === bookKey && (rowSection === upperPrefix || rowSection.indexOf(upperPrefix + "_") === 0)) {
+        s.deleteRow(i + 1);
+      }
+    }
+  });
+
+  const text = String(fullText || "");
+  if (!text.length) return now;
+  let chunkIndex = 0;
+  for (let pos = 0; pos < text.length; pos += CHUNK_SIZE) {
+    const targetSheet = getWritableMasterSheet();
+    targetSheet.appendRow([bookKey, bookTitle, levels, upperPrefix + "_" + chunkIndex, text.slice(pos, pos + CHUNK_SIZE), now]);
+    chunkIndex++;
+  }
+  return now;
+}
+
+function withDocumentLock(callback) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { return callback(); } finally { lock.releaseLock(); }
+}
+
+function handleCreateBook(params) {
+  return withDocumentLock(function() {
+    const title = String(params.title || "").trim();
+    const levels = Math.max(1, Number(params.levels || 1) || 1);
+    const category = String(params.category || "Fundamental skills").trim();
+    const bookKey = slugify(params.bookKey || title);
+    if (!title || !bookKey) return { status: "error", message: "Book title is required." };
+
+    const sheet = getMasterSheet();
+    const map = buildBooksIndex(sheet);
+    if (map[bookKey]) return { status: "error", message: "A book with this title/key already exists." };
+
+    upsertSectionRow(sheet, bookKey, title, levels, "INFO", JSON.stringify({
+      category: category, difficulty: category, description: String(params.description || ""), coverSrc: ""
+    }));
+    upsertSectionRow(sheet, bookKey, title, levels, "SEQUENCE", JSON.stringify(DEFAULT_SEQUENCE));
+    upsertSectionRow(sheet, bookKey, title, levels, "RESOURCES", "[]");
+    saveChunkedPrefix(sheet, bookKey, title, levels, "OUTLINE", "");
+    saveChunkedPrefix(sheet, bookKey, title, levels, "LESSONS", "[]");
+    return { status: "success", bookKey: bookKey, title: title };
+  });
+}
+
+function handleSaveBook(params) {
+  return withDocumentLock(function() {
+    const bookKey = slugify(params.bookKey || "");
+    if (!bookKey) return { status: "error", message: "Invalid book key." };
+    const sheet = getMasterSheet();
+    const map = buildBooksIndex(sheet);
+    const existing = map[bookKey];
+    if (!existing) return { status: "error", message: "Book not found." };
+
+    const title = String(params.title || existing.title).trim();
+    const levels = Math.max(1, Number(params.levels || existing.levels) || 1);
+    const category = String(params.category || existing.category || "Fundamental skills").trim();
+    const description = String(params.description !== undefined ? params.description : existing.description);
+    const hasCoverPayload = params.coverDataUrl !== undefined;
+    const coverDataUrl = hasCoverPayload ? String(params.coverDataUrl || "") : undefined;
+    if (coverDataUrl && !/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(coverDataUrl)) {
+      return { status: "error", message: "Cover must be a PNG, JPG, or WebP data image." };
+    }
+    if (coverDataUrl && coverDataUrl.length > 1800000) {
+      return { status: "error", message: "Cover image is too large. Upload a smaller image (under about 1.3 MB before encoding)." };
+    }
+
+    const info = { category: category, difficulty: category, description: description, coverSrc: existing.coverSrc || "" };
+    if (params.clearCover === true || String(params.clearCover) === "true") info.coverSrc = "";
+    upsertSectionRow(sheet, bookKey, title, levels, "INFO", JSON.stringify(info));
+    // Keep the title/level columns consistent on every chunk row, otherwise a
+    // later chunk could make a renamed book appear with its previous title.
+    getAllMasterSheets().forEach(function(s) {
+      const lastRow = s.getLastRow();
+      if (lastRow < 2) return;
+      const allRows = s.getRange(1, 1, lastRow, 3).getValues();
+      for (let i = 1; i < allRows.length; i++) {
+        if (slugify(allRows[i][0]) === bookKey) {
+          s.getRange(i + 1, 1, 1, 3).setValues([[bookKey, title, levels]]);
+        }
+      }
+    });
+
+    if (hasCoverPayload) saveChunkedPrefix(sheet, bookKey, title, levels, "COVER", coverDataUrl);
+    else if (params.clearCover === true || String(params.clearCover) === "true") saveChunkedPrefix(sheet, bookKey, title, levels, "COVER", "");
+    return { status: "success", bookKey: bookKey, title: title };
+  });
+}
+
+function handleDeleteBook(bookKey) {
+  return withDocumentLock(function() {
+    const cleanKey = slugify(bookKey);
+    if (!cleanKey) return { status: "error", message: "bookKey is required." };
+    let deleted = 0;
+    getAllMasterSheets().forEach(function(s) {
+      const lastRow = s.getLastRow();
+      if (lastRow < 2) return;
+      const rows = s.getRange(1, 1, lastRow, 1).getValues();
+      for (let i = rows.length - 1; i >= 1; i--) {
+        if (slugify(rows[i][0]) === cleanKey) { s.deleteRow(i + 1); deleted++; }
+      }
+    });
+    return { status: "success", deletedBookKey: cleanKey, deletedRows: deleted };
+  });
+}
+
+function handleSaveLesson(bookKey, rawLesson) {
+  return withDocumentLock(function() {
+    const cleanKey = slugify(bookKey);
+    if (!cleanKey) return { status: "error", message: "Invalid book key." };
+    const sheet = getMasterSheet();
+    const map = buildBooksIndex(sheet);
+    const book = map[cleanKey];
+    if (!book) return { status: "error", message: "Book not found." };
+
+    const lesson = normalizeLessonsArray([rawLesson])[0];
+    if (!lesson.title.trim()) return { status: "error", message: "Lesson title is required." };
+    if (!lesson.id || lesson.id === "lesson-1") lesson.id = "lesson-" + Utilities.getUuid();
+    const lessons = book.lessons.slice();
+    const index = lessons.findIndex(function(item) { return item.id === lesson.id; });
+    if (index >= 0) lessons[index] = lesson; else lessons.push(lesson);
+    const serialized = JSON.stringify(lessons);
+    if (serialized.length > 9000000) return { status: "error", message: "Book content is too large to store in this sheet." };
+    saveChunkedPrefix(sheet, cleanKey, book.title, book.levels, "LESSONS", serialized);
+    return { status: "success", bookKey: cleanKey, lessonId: lesson.id, lessonCount: lessons.length };
+  });
+}
+
+function handleDeleteLesson(bookKey, lessonId) {
+  return withDocumentLock(function() {
+    const cleanKey = slugify(bookKey);
+    const targetId = String(lessonId || "").trim();
+    if (!cleanKey || !targetId) return { status: "error", message: "Book key and lesson ID are required." };
+    const sheet = getMasterSheet();
+    const map = buildBooksIndex(sheet);
+    const book = map[cleanKey];
+    if (!book) return { status: "error", message: "Book not found." };
+    const lessons = book.lessons.filter(function(lesson) { return lesson.id !== targetId; });
+    if (lessons.length === book.lessons.length) return { status: "error", message: "Lesson not found." };
+    saveChunkedPrefix(sheet, cleanKey, book.title, book.levels, "LESSONS", JSON.stringify(lessons));
+    return { status: "success", bookKey: cleanKey, lessonCount: lessons.length };
+  });
+}
+
+
+function handleReorderLessons(bookKey, rawLessonIds) {
+  return withDocumentLock(function() {
+    const cleanKey = slugify(bookKey);
+    if (!cleanKey) return { status: "error", message: "Invalid book key." };
+    const sheet = getMasterSheet();
+    const map = buildBooksIndex(sheet);
+    const book = map[cleanKey];
+    if (!book) return { status: "error", message: "Book not found." };
+
+    const orderedIds = Array.isArray(rawLessonIds)
+      ? rawLessonIds.map(function(id) { return String(id || "").trim(); }).filter(Boolean)
+      : parseSafe(rawLessonIds, []);
+
+    if (!Array.isArray(orderedIds) || !orderedIds.length) {
+      return { status: "error", message: "Lesson order list is required." };
+    }
+
+    const byId = {};
+    book.lessons.forEach(function(lesson) {
+      byId[lesson.id] = lesson;
+    });
+
+    const reordered = [];
+    const seen = {};
+    orderedIds.forEach(function(id) {
+      if (byId[id] && !seen[id]) {
+        reordered.push(byId[id]);
+        seen[id] = true;
+      }
+    });
+    book.lessons.forEach(function(lesson) {
+      if (!seen[lesson.id]) reordered.push(lesson);
+    });
+
+    const serialized = JSON.stringify(reordered);
+    if (serialized.length > 9000000) {
+      return { status: "error", message: "Book content is too large to store in this sheet." };
+    }
+    saveChunkedPrefix(sheet, cleanKey, book.title, book.levels, "LESSONS", serialized);
+    return { status: "success", bookKey: cleanKey, lessonCount: reordered.length };
+  });
+}
+
+function handleSaveBookSection(bookKey, section, payload) {
+  return withDocumentLock(function() {
+    const cleanKey = slugify(bookKey);
+    if (!cleanKey) return { status: "error", message: "Invalid bookKey." };
+    const sheet = getMasterSheet();
+    const map = buildBooksIndex(sheet);
+    const existing = map[cleanKey];
+    if (!existing) return { status: "error", message: "Book not found." };
+    const sec = String(section || "").toUpperCase();
+    if (sec === "LESSONS") {
+      const normalized = normalizeLessonsArray(payload.lessons || []);
+      saveChunkedPrefix(sheet, cleanKey, existing.title, existing.levels, "LESSONS", JSON.stringify(normalized));
+      return { status: "success", bookKey: cleanKey, section: sec, lessonCount: normalized.length };
+    }
+    if (sec === "OUTLINE") {
+      saveChunkedPrefix(sheet, cleanKey, existing.title, existing.levels, "OUTLINE", String(payload.html || ""));
+      return { status: "success", bookKey: cleanKey, section: sec };
+    }
+    if (sec === "SEQUENCE") {
+      upsertSectionRow(sheet, cleanKey, existing.title, existing.levels, "SEQUENCE", JSON.stringify(normalizeSequence(payload.sequence)));
+      return { status: "success", bookKey: cleanKey, section: sec };
+    }
+    if (sec === "RESOURCES") {
+      upsertSectionRow(sheet, cleanKey, existing.title, existing.levels, "RESOURCES", JSON.stringify(payload.resources || []));
+      return { status: "success", bookKey: cleanKey, section: sec };
+    }
+    return { status: "error", message: "Unsupported section: " + section };
+  });
+}

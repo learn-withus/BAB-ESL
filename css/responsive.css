@@ -1,0 +1,403 @@
+/*
+ * BAB ESL responsive layout layer
+ * Shared by every page; keeps the existing design while preventing mobile overflow.
+ */
+:root {
+  --bab-mobile-gutter: clamp(0.65rem, 3vw, 1.5rem);
+}
+
+html {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0 !important;
+  overflow-x: clip;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+img, video, iframe, svg, canvas {
+  max-width: 100%;
+}
+
+img, video {
+  height: auto;
+}
+
+button, input, select, textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+
+input, select, textarea {
+  overflow-wrap: anywhere;
+}
+
+main, section, article, aside, header, footer, nav,
+.drawer, .drawer-content, .drawer-side, .container,
+#book-main-container, #app-canvas, #lesson-reader-view,
+#overview-view, #lesson-sections, .lesson-content {
+  min-width: 0;
+}
+
+.drawer-content {
+  width: 100%;
+  max-width: 100%;
+}
+
+#book-main-container {
+  width: min(90vw, 90rem) !important;
+  max-width: calc(100% - 1.25rem) !important;
+  margin-inline: auto;
+}
+
+#app-canvas {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  position: relative;
+  transform: none !important;
+  overflow: visible;
+  margin-inline: auto;
+}
+
+#app-canvas > article {
+  width: 100%;
+  min-width: 0;
+  max-width: 64rem;
+  margin-inline: auto;
+  padding: clamp(0.8rem, 3vw, 2.5rem) !important;
+}
+
+#annotation-canvas {
+  position: absolute !important;
+  inset: 0 auto auto 0 !important;
+  max-width: none !important;
+  pointer-events: none;
+}
+
+.lesson-content {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.lesson-content img,
+.lesson-content video,
+.lesson-content iframe,
+.lesson-resource-media img,
+.lesson-resource-media iframe,
+.print-youtube-poster {
+  display: block;
+  max-width: 100%;
+}
+
+.lesson-content img {
+  height: auto !important;
+  object-fit: contain;
+}
+
+.lesson-content table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.lesson-content pre,
+pre, code {
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.yt-embed-frame-wrap {
+  width: 100%;
+  min-height: 0 !important;
+  aspect-ratio: 16 / 9;
+}
+
+.yt-embed-frame-wrap iframe {
+  width: 100%;
+  height: 100%;
+}
+
+.lesson-resource-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+
+.lesson-resource-card,
+.lesson-resource-media {
+  min-width: 0;
+  max-width: 100%;
+}
+
+table {
+  max-width: 100%;
+}
+
+.table, .overflow-x-auto {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+.modal-box, dialog, [role="dialog"] {
+  max-width: min(96vw, 64rem);
+  max-height: 90dvh;
+  overflow: auto;
+}
+
+.toast, .alert {
+  max-width: calc(100vw - 1.5rem);
+  overflow-wrap: anywhere;
+}
+
+#teacher-toolbar {
+  max-width: calc(100vw - 0.75rem);
+}
+
+#teacher-nav-menu {
+  max-width: calc(100vw - 1rem);
+}
+
+@media (max-width: 1023px) {
+  .drawer.lg\:drawer-open .drawer-content {
+    width: 100% !important;
+    margin-left: 0 !important;
+    height: auto !important;
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
+
+  .drawer.lg\:drawer-open .drawer-side {
+    position: fixed !important;
+    z-index: 1200 !important;
+  }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --bab-mobile-gutter: 0.75rem;
+  }
+
+  body {
+    font-size: 15px;
+  }
+
+  .drawer-content > main,
+  .drawer-content > .container,
+  .drawer-content > .mx-auto {
+    max-width: 100% !important;
+  }
+
+  #book-main-container {
+    width: calc(100% - 1rem) !important;
+    max-width: calc(100% - 1rem) !important;
+  }
+
+  #app-canvas > article {
+    border-radius: 0.85rem !important;
+    padding: 0.9rem !important;
+  }
+
+  #lesson-title {
+    font-size: clamp(1.45rem, 6vw, 2rem) !important;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  .lesson-content {
+    font-size: 0.94rem;
+    line-height: 1.7;
+  }
+
+  .lesson-content h1 { font-size: clamp(1.25rem, 5vw, 1.6rem); }
+  .lesson-content h2 { font-size: clamp(1.12rem, 4.5vw, 1.35rem); }
+  .lesson-content h3 { font-size: 1.05rem; }
+
+  .lesson-content td,
+  .lesson-content th {
+    padding: 0.45rem;
+    min-width: 5rem;
+  }
+
+  .yt-embed-frame-wrap,
+  .lesson-resource-media {
+    min-height: 0 !important;
+    border-radius: 0.7rem;
+  }
+
+  #teacher-toolbar {
+    right: 0.4rem !important;
+    bottom: max(0.5rem, env(safe-area-inset-bottom)) !important;
+    gap: 0.35rem !important;
+    transform: scale(0.88);
+    transform-origin: bottom right;
+  }
+
+  #teacher-nav-menu,
+  #teacher-toolbar .dock-menu,
+  #teacher-toolbar .toolbar-menu {
+    max-width: calc(100vw - 1rem);
+  }
+
+  .btn {
+    min-height: 2.35rem;
+  }
+
+  .grid.grid-cols-2,
+  .grid.grid-cols-3,
+  .grid.grid-cols-4,
+  .grid.grid-cols-5,
+  .grid.grid-cols-6 {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .flex:not(.flex-nowrap) {
+    min-width: 0;
+  }
+
+  .flex-wrap {
+    flex-wrap: wrap !important;
+  }
+
+  .overflow-x-auto {
+    overflow-x: auto !important;
+  }
+
+  .modal-box {
+    width: calc(100vw - 1rem) !important;
+    max-width: calc(100vw - 1rem) !important;
+    padding: 1rem !important;
+  }
+
+  .ref-table-head,
+  .ref-content-row {
+    grid-template-columns: minmax(0, 1fr) 72px 72px !important;
+  }
+
+  .ref-subcols {
+    grid-template-columns: 72px 72px !important;
+  }
+
+  .ref-content-cell {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .book-manager-shell,
+  .admin-content,
+  .page-container {
+    width: 100%;
+    max-width: 100%;
+    padding-inline: var(--bab-mobile-gutter);
+  }
+
+  .fixed, .sticky {
+    max-width: 100vw;
+  }
+}
+
+@media (max-width: 420px) {
+  body {
+    font-size: 14px;
+  }
+
+  .btn {
+    padding-inline: 0.65rem;
+    font-size: 0.78rem;
+  }
+
+  #app-canvas > article {
+    padding: 0.7rem !important;
+  }
+
+  #teacher-toolbar {
+    transform: scale(0.78);
+  }
+
+  .lesson-resource-copy {
+    padding: 0.7rem;
+  }
+}
+
+@media print {
+  html, body {
+    width: 100% !important;
+    max-width: none !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  #app-canvas {
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    transform: none !important;
+  }
+
+  #app-canvas > article {
+    max-width: none !important;
+    width: 100% !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+  }
+
+  #app-canvas img,
+  #app-canvas .print-youtube-poster {
+    display: block !important;
+    visibility: visible !important;
+    max-width: 100% !important;
+    height: auto !important;
+    object-fit: contain !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #app-canvas .print-youtube-poster {
+    width: 100% !important;
+    aspect-ratio: 16 / 9;
+    object-fit: contain !important;
+    margin: 0.75rem 0 1rem;
+  }
+
+  #listening-section .video-container {
+    display: block !important;
+  }
+
+  #teacher-toolbar,
+  #teacher-nav-menu,
+  #lesson-hover-tooltip,
+  #annotation-canvas,
+  #text-layer,
+  .drawer-side,
+  nav {
+    display: none !important;
+  }
+
+  .lesson-content table {
+    display: table !important;
+    overflow: visible !important;
+  }
+
+  .lesson-content section,
+  .lesson-content .card,
+  .lesson-content p,
+  .lesson-content li {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+}

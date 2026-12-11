@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BAB - ESL Student Dashboard</title>
+    <link rel="icon" type="image/png" href="images/favicon.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./css/style.css">
+    <style>
+        .lesson-media-frame {
+            position: relative;
+            aspect-ratio: 16 / 10;
+            background: linear-gradient(135deg, color-mix(in oklch, var(--fallback-p, oklch(var(--p))) 10%, var(--fallback-b2, oklch(var(--b2)))), var(--fallback-b2, oklch(var(--b2))));
+            overflow: hidden;
+        }
+        .lesson-media-frame img.crisp-lesson-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center top;
+            image-rendering: -webkit-optimize-contrast;
+            backface-visibility: hidden;
+            transform: translateZ(0);
+            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+        }
+        .group:hover .lesson-media-frame img.crisp-lesson-img {
+            transform: scale(1.035) translateZ(0);
+        }
+        .lesson-media-shimmer {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.45) 50%, transparent 100%);
+            background-size: 200% 100%;
+            animation: dashShimmer 1.3s infinite linear;
+        }
+        @keyframes dashShimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+    </style>
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="bg-base-200 min-h-screen font-['Inter'] text-base-content">
+
+    <div class="drawer lg:drawer-open">
+        <input id="main-drawer" type="checkbox" class="drawer-toggle" />
+        <div class="drawer-content flex flex-col min-h-screen">
+
+            <div class="p-5 sm:p-6 lg:p-8 flex-1 flex flex-col gap-6 sm:gap-8 max-w-[1600px] mx-auto w-full">
+
+                <!-- Student Welcome Banner + Quick Stats -->
+                <section class="relative overflow-hidden rounded-3xl border border-base-300/80 bg-base-100 p-6 sm:p-8 shadow-sm">
+                    <div class="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-primary/10 blur-2xl"></div>
+                    <div class="pointer-events-none absolute -bottom-20 left-1/3 h-48 w-48 rounded-full bg-secondary/10 blur-2xl"></div>
+
+                    <div class="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+                        <div class="space-y-2 max-w-2xl">
+                            <div class="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3.5 py-1 text-xs font-bold text-primary">
+                                <span class="h-2 w-2 rounded-full bg-primary animate-pulse"></span>
+                                Student Learning Portal
+                            </div>
+                            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-base-content">
+                                Welcome back, <span id="student-hero-name" class="text-primary">Student</span>!
+                            </h1>
+                            <p class="text-sm text-base-content/70 leading-relaxed">
+                                Join your scheduled online classes, review assigned lesson topics, and practice interactive dialogues and exercises.
+                            </p>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 shrink-0">
+                            <div class="rounded-2xl border border-base-300/80 bg-base-200/60 px-4 py-3.5 min-w-[125px]">
+                                <div class="flex items-center gap-2 text-xs font-semibold text-base-content/60">
+                                    <i class="fa-solid fa-calendar-check text-primary"></i> Upcoming
+                                </div>
+                                <p id="stat-upcoming-count" class="mt-1 text-2xl font-extrabold text-base-content">0</p>
+                                <p class="text-[11px] text-base-content/50">Class sessions</p>
+                            </div>
+                            <div class="rounded-2xl border border-base-300/80 bg-base-200/60 px-4 py-3.5 min-w-[125px]">
+                                <div class="flex items-center gap-2 text-xs font-semibold text-base-content/60">
+                                    <i class="fa-solid fa-book-open text-secondary"></i> Assigned
+                                </div>
+                                <p id="stat-assigned-count" class="mt-1 text-2xl font-extrabold text-base-content">0</p>
+                                <p class="text-[11px] text-base-content/50">Study materials</p>
+                            </div>
+                            <div class="col-span-2 sm:col-span-1 rounded-2xl border border-base-300/80 bg-base-200/60 px-4 py-3.5 min-w-[135px]">
+                                <div class="flex items-center gap-2 text-xs font-semibold text-base-content/60">
+                                    <i class="fa-solid fa-signal text-success"></i> Status
+                                </div>
+                                <p class="mt-1 text-base font-extrabold text-success flex items-center gap-1.5">
+                                    <span class="h-2.5 w-2.5 rounded-full bg-success"></span> Ready
+                                </p>
+                                <p class="text-[11px] text-base-content/50">Classroom online</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Class Schedules Section -->
+                <section class="w-full card bg-base-100 border border-base-300/80 rounded-3xl shadow-sm">
+                    <div class="card-body p-6 sm:p-7">
+                        <div class="flex flex-wrap justify-between items-center gap-3 pb-4 border-b border-base-200">
+                            <div class="flex items-center gap-3">
+                                <span class="flex items-center justify-center w-11 h-11 bg-primary/10 text-primary rounded-2xl text-lg shadow-xs">
+                                    <i class="fa-solid fa-calendar-days"></i>
+                                </span>
+                                <div>
+                                    <h2 class="font-extrabold text-lg sm:text-xl text-base-content leading-tight">Class Schedules</h2>
+                                    <p class="text-xs text-base-content/60 mt-0.5">Your upcoming live sessions &amp; classroom links</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <a href="pages/teachers.html" class="btn btn-outline btn-xs sm:btn-sm rounded-xl gap-1.5">
+                                    <i class="fa-solid fa-chalkboard-user"></i> Find Teacher
+                                </a>
+                                <span class="badge badge-success font-bold text-xs text-white px-3.5 py-3 shadow-xs gap-1.5" id="scheduled-badge">
+                                    <span class="h-1.5 w-1.5 rounded-full bg-white animate-ping"></span> Online
+                                </span>
+                            </div>
+                        </div>
+                        <div class="max-h-80 overflow-y-auto pr-1 mt-4 custom-scroll">
+                            <div id="scheduledClassesBody" class="flex flex-col gap-3">
+                                <div class="text-center py-8 text-base-content/60 text-sm font-medium flex flex-col items-center gap-2">
+                                    <span class="loading loading-spinner loading-md text-primary"></span>
+                                    <span>Syncing your class schedules...</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Lesson Library Section -->
+                <section class="space-y-5">
+                    <div class="card bg-base-100 shadow-sm border border-base-300/80 rounded-3xl p-6 sm:p-7 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                        <div class="flex items-start sm:items-center gap-3.5">
+                            <span class="flex items-center justify-center w-11 h-11 bg-secondary/10 text-secondary rounded-2xl text-lg shrink-0">
+                                <i class="fa-solid fa-layer-group"></i>
+                            </span>
+                            <div>
+                                <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-base-content">
+                                    My Lesson Library
+                                </h2>
+                                <p class="text-xs sm:text-sm text-base-content/65 mt-0.5">
+                                    Open your assigned lesson topics and interactive study materials below.
+                                </p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+                            <div class="relative flex-1 sm:w-64">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-base-content/40"></i>
+                                <input type="text" id="dashboard-local-search" oninput="syncSearchAndFilter(this.value)" placeholder="Filter assigned lessons..." class="input input-bordered input-sm w-full pl-9 rounded-xl bg-base-200/60 focus:bg-base-100 focus:border-primary text-xs">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" id="bookGrid">
+                        <div class="col-span-full py-14 text-center text-sm text-base-content/50">
+                            <span class="loading loading-spinner loading-lg text-primary"></span>
+                            <p class="mt-3">Loading your assigned lessons...</p>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+
+        <div class="drawer-side z-[999] overflow-visible">
+            <label for="main-drawer" aria-label="close sidebar" class="drawer-overlay"></label>
+            <div id="navbar-placeholder" class="menu p-4 w-64 lg:w-20 min-h-full bg-base-100 text-base-content border-r border-base-300 flex flex-col gap-2 overflow-visible">
+            </div>
+        </div>
+    </div>
+
+    <script src="./scripts/config.js"></script>
+    <script src="./scripts/lesson-api.js"></script>
+    <script src="./scripts/nav.js"></script>
+    <script src="./scripts/topnav.js"></script>
+    <script>
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwhI1B0aGzDzwthu23R-F_c_Zqb1GEFSUHRMXrP1JFX03D7fxIntTB5-g5cpf__pHtW/exec";
+
+        function fetchJsonp(action) {
+            return new Promise((resolve, reject) => {
+                const callbackName = 'jsonp_cb_' + Math.floor(Math.random() * 1000000);
+                const script = document.createElement('script');
+                script.id = 'jsonp-loader-' + action;
+
+                window[callbackName] = function(data) {
+                    delete window[callbackName];
+                    document.getElementById('jsonp-loader-' + action)?.remove();
+                    resolve(data);
+                };
+
+                script.onerror = function(err) {
+                    delete window[callbackName];
+                    document.getElementById('jsonp-loader-' + action)?.remove();
+                    reject(err);
+                };
+
+                script.src = `${SCRIPT_URL}?action=${action}&callback=${callbackName}&_cb=${Date.now()}`;
+                document.body.appendChild(script);
+            });
+        }
+
+        const bookCoverCache = new Map();
+        const bookLessonsCache = new Map();
+        let isLoadingBooks = true;
+        let lastRenderedSignature = "";
+        let libraryBooks = [];
+
+        function syncSearchAndFilter(val) {
+            const globalInput = document.getElementById('global-book-search-input');
+            if (globalInput && globalInput.value !== val) {
+                globalInput.value = val;
+            }
+            filterBooks();
+        }
+
+        function cleanLessonDescription(rawDesc) {
+            let text = String(rawDesc || "");
+            text = text.replace(/<!--[\s\S]*?-->/g, " ");
+            text = text.replace(/(?:%3C%21--|<!--)?\s*OVERVIEW_CARDS_JSON[\s\S]*$/i, " ");
+            text = text.replace(/<[^>]*>/g, " ");
+            text = text.replace(/\s+/g, " ").trim();
+            return text || "Open this lesson to explore warm-up activities, vocabulary, and interactive dialogues.";
+        }
+
+        function normalizeHighResImageUrl(rawUrl) {
+            const src = String(rawUrl || '').trim();
+            if (!src) return '';
+            if (/^data:image\//i.test(src)) return src;
+
+            // Convert Google Drive sharing/thumbnail links into full-resolution direct view URLs
+            const driveIdMatch = src.match(/(?:drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=|thumbnail\?id=))([a-zA-Z0-9_-]{15,})/i);
+            if (driveIdMatch && driveIdMatch[1]) {
+                return `https://lh3.googleusercontent.com/d/${driveIdMatch[1]}=w1200`;
+            }
+            // Upgrade low-res googleusercontent =s220 / =w200 parameters if present
+            if (/googleusercontent\.com/i.test(src)) {
+                return src.replace(/=(?:s|w|h)\d+(?:-c)?$/i, '=w1200');
+            }
+            return src;
+        }
+
+        function extractImageFromHtml(htmlString) {
+            const raw = String(htmlString || '').trim();
+            if (!raw) return '';
+            const imgMatch = raw.match(/<img[^>]+src=["']([^"']+)["'][^>]*>/i);
+            if (imgMatch && imgMatch[1]) {
+                const src = normalizeHighResImageUrl(imgMatch[1]);
+                if (src && !src.endsWith('images/bab.png')) return src;
+            }
+            const urlMatch = raw.match(/(data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+|https?:\/\/[^\s"'<>]+\.(?:png|jpe?g|webp|gif)(?:\?[^\s"'<>]*)?)/i);
+            return urlMatch && urlMatch[1] ? normalizeHighResImageUrl(urlMatch[1]) : '';
+        }
+
+        // Matches book-view.html's exact `getLessonThumbnail` priority order so the crisp lesson image always wins
+        function extractCrispLessonImage(lesson, fallbackSrc = '') {
+            if (!lesson || typeof lesson !== 'object') return normalizeHighResImageUrl(fallbackSrc) || 'images/bab.png';
+
+            const sections = lesson.sections && typeof lesson.sections === 'object' ? lesson.sections : {};
+
+            // 1. Check WARM_UP section image first (where the main lesson illustration lives in BAB ESL)
+            const warmupHtml = sections.WARM_UP || sections.warm_up || sections.warmup || '';
+            const warmupImg = extractImageFromHtml(warmupHtml);
+            if (warmupImg) return warmupImg;
+
+            // 2. Check VOCABULARY section image
+            const vocabHtml = sections.VOCABULARY || sections.vocabulary || '';
+            const vocabImg = extractImageFromHtml(vocabHtml);
+            if (vocabImg) return vocabImg;
+
+            // 3. Check explicit lesson cover fields
+            const directCover = normalizeHighResImageUrl(lesson.coverDataUrl || lesson.coverSrc || '');
+            if (directCover && !directCover.endsWith('images/bab.png')) {
+                return directCover;
+            }
+
+            // 4. Scan remaining sections and outlineHtml
+            const otherBlobs = [];
+            if (lesson.outlineHtml) otherBlobs.push(String(lesson.outlineHtml));
+            for (const [secKey, secVal] of Object.entries(sections)) {
+                if (!['WARM_UP', 'warm_up', 'warmup', 'VOCABULARY', 'vocabulary'].includes(secKey) && secVal) {
+                    otherBlobs.push(String(secVal));
+                }
+            }
+            for (const blob of otherBlobs) {
+                const found = extractImageFromHtml(blob);
+                if (found) return found;
+            }
+
+            // 5. Check lesson resources array
+            if (Array.isArray(lesson.resources)) {
+                for (const r of lesson.resources) {
+                    if (!r || typeof r !== 'object') continue;
+                    const candidate = normalizeHighResImageUrl(r.imageDataUrl || r.coverDataUrl || r.url || r.src || '');
+                    if (/^data:image\//i.test(candidate) || (/^https?:\/\//i.test(candidate) && !/(?:youtube\.com|youtu\.be|vimeo\.com)/i.test(candidate))) {
+                        return candidate;
+                    }
+                }
+            }
+
+            return normalizeHighResImageUrl(fallbackSrc) || 'images/bab.png';
+        }
+
+        function preloadImageUrl(url) {
+            return new Promise((resolve) => {
+                const cleanUrl = normalizeHighResImageUrl(url);
+                if (!cleanUrl) return resolve('');
+                const img = new Image();
+                img.onload = () => resolve(cleanUrl);
+                img.onerror = () => resolve(cleanUrl);
+                img.src = cleanUrl;
+            });
+        }
+
+        function renderBooksLoadingSpinner() {
+            const grid = document.getElementById('bookGrid');
+            if (!grid) return;
+            lastRenderedSignature = "__LOADING__";
+            grid.innerHTML = `
+                <div class="col-span-full py-16 text-center text-sm text-base-content/70 flex flex-col items-center justify-center gap-4">
+                    <div class="relative flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 text-primary shadow-xs">
+                        <i class="fa-solid fa-book-open text-2xl fa-bounce"></i>
+                        <span class="loading loading-spinner loading-md text-primary absolute -bottom-1.5 -right-1.5"></span>
+                    </div>
+                    <div class="space-y-1">
+                        <p class="font-bold text-base-content">Loading your assigned lessons &amp; artwork...</p>
+                        <p class="text-xs text-base-content/55">Preparing</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function parseAccountBookPermissions() {
+            const userRole = String(localStorage.getItem('role') || localStorage.getItem('userRole') || '1').toLowerCase();
+            const rawBooks = localStorage.getItem('books') || '';
+            const isStaffRole = ['2', '3', 'admin', 'teacher'].includes(userRole);
+            const rawTokens = rawBooks.split(/[,|\n]+/).map(t => t.trim()).filter(Boolean);
+            const hasExplicitAllBooks = rawTokens.some(t => t.toUpperCase() === '*ALL_BOOKS*');
+            const canSeeAll = isStaffRole || hasExplicitAllBooks;
+            const allowedBooks = new Set();
+            const fullBookSet = new Set();
+            const lessonScopedBookMap = new Map();
+
+            rawTokens.forEach(token => {
+                if (token.toUpperCase() === '*ALL_BOOKS*') return;
+                if (token.includes(':')) {
+                    const parts = token.split(':');
+                    const bKey = LessonAPI.slugify(parts[0]);
+                    const lId = parts.slice(1).join(':').trim();
+                    if (bKey) {
+                        allowedBooks.add(bKey);
+                        if (!lessonScopedBookMap.has(bKey)) lessonScopedBookMap.set(bKey, []);
+                        if (lId) lessonScopedBookMap.get(bKey).push(lId);
+                    }
+                } else {
+                    const bKey = LessonAPI.slugify(token);
+                    if (bKey) {
+                        allowedBooks.add(bKey);
+                        fullBookSet.add(bKey);
+                    }
+                }
+            });
+
+            return { canSeeAll, allowedBooks, fullBookSet, lessonScopedBookMap };
+        }
+
+        async function loadLibraryBooks() {
+            const grid = document.getElementById('bookGrid');
+            isLoadingBooks = true;
+            renderBooksLoadingSpinner();
+            try {
+                const result = await LessonAPI.listBooks();
+                if (!result || result.status !== 'success') throw new Error(result?.message || 'Unable to load books.');
+                libraryBooks = Array.isArray(result.books) ? result.books : [];
+
+                const { canSeeAll, allowedBooks, fullBookSet, lessonScopedBookMap } = parseAccountBookPermissions();
+
+                // Only fetch covers & full lesson data for books permitted on this account
+                const permittedBooks = libraryBooks.filter(b => canSeeAll || allowedBooks.has(LessonAPI.slugify(b.bookKey)));
+
+                const preloadTasks = permittedBooks.map(async (book) => {
+                    const key = LessonAPI.slugify(book.bookKey);
+                    let resolvedCoverUrl = normalizeHighResImageUrl(book.coverDataUrl || book.coverSrc || '');
+
+                    if (book.hasCoverData && key && !bookCoverCache.has(key)) {
+                        try {
+                            const coverRes = await LessonAPI.getBookCover(book.bookKey);
+                            const fetchedUrl = normalizeHighResImageUrl((coverRes && (coverRes.coverDataUrl || coverRes.coverSrc)) || '');
+                            if (fetchedUrl) resolvedCoverUrl = fetchedUrl;
+                        } catch (_) {}
+                    }
+
+                    if (resolvedCoverUrl) {
+                        await preloadImageUrl(resolvedCoverUrl);
+                        if (key) bookCoverCache.set(key, resolvedCoverUrl);
+                    } else if (key) {
+                        bookCoverCache.set(key, 'images/bab.png');
+                    }
+
+                    // Preload lesson details & crisp lesson image BEFORE rendering lesson-scoped cards so there is zero blurry placeholder flash
+                    const isLessonScoped = !canSeeAll && !fullBookSet.has(key) && (lessonScopedBookMap.get(key)?.length || 0) > 0;
+                    if (isLessonScoped && key) {
+                        try {
+                            const detail = await LessonAPI.getBookData(book.bookKey);
+                            const lessons = Array.isArray(detail?.book?.lessons) ? detail.book.lessons : [];
+                            bookLessonsCache.set(key, lessons);
+
+                            const scopedIds = lessonScopedBookMap.get(key) || [];
+                            const matched = lessons.filter(l => {
+                                const lid = String(l.id || '').trim().toLowerCase();
+                                const ltitle = LessonAPI.slugify(l.title || '');
+                                return scopedIds.some(target => {
+                                    const tRaw = String(target || '').trim().toLowerCase();
+                                    const tSlug = LessonAPI.slugify(target || '');
+                                    return (tRaw && lid === tRaw) || (tSlug && (lid === tSlug || ltitle === tSlug));
+                                });
+                            });
+
+                            if (matched.length > 0) {
+                                for (const mLesson of matched) {
+                                    const crispImg = extractCrispLessonImage(mLesson, resolvedCoverUrl || 'images/bab.png');
+                                    if (crispImg) {
+                                        await preloadImageUrl(crispImg);
+                                    }
+                                }
+                            }
+                        } catch (_) {}
+                    }
+                });
+
+                await Promise.allSettled(preloadTasks);
+
+                isLoadingBooks = false;
+                filterBooks(true);
+            } catch (error) {
+                isLoadingBooks = false;
+                lastRenderedSignature = "";
+                if (grid) grid.innerHTML = `<div class="col-span-full rounded-2xl border border-dashed border-base-300 bg-base-100 p-8 text-center text-sm text-error">${LessonAPI.escapeHtml(error.message)}</div>`;
+            }
+        }
+
+        function matchLessonForScopeTarget(lesson, target) {
+            const lid = String(lesson?.id || lesson?.lessonId || '').trim().toLowerCase();
+            const ltitle = LessonAPI.slugify(lesson?.title || '');
+            const tRaw = String(target || '').trim().toLowerCase();
+            const tSlug = LessonAPI.slugify(target || '');
+            return Boolean((tRaw && lid === tRaw) || (tSlug && (lid === tSlug || ltitle === tSlug)));
+        }
+
+        function buildIndividualLibraryCards(visibleBooks, canSeeAll, fullBookSet, lessonScopedBookMap) {
+            const cards = [];
+
+            visibleBooks.forEach((book) => {
+                const key = LessonAPI.slugify(book.bookKey);
+                const hasFullBookAccess = canSeeAll || fullBookSet.has(key);
+                const scopedLessonIds = !hasFullBookAccess ? (lessonScopedBookMap.get(key) || []) : [];
+                const bookCoverSrc = normalizeHighResImageUrl(
+                    bookCoverCache.get(key) || book.coverDataUrl || book.coverSrc || 'images/bab.png'
+                );
+
+                // Whole book access -> single book card as usual
+                if (hasFullBookAccess || !scopedLessonIds.length) {
+                    const cardDomId = `library-card-book-${key.replace(/[^a-z0-9_-]/gi, '-')}`;
+                    cards.push({
+                        mode: 'book',
+                        book,
+                        key,
+                        bookCoverSrc,
+                        cardDomId,
+                        title: book.title || 'Untitled book',
+                        summary: cleanLessonDescription(book.description),
+                        imageSrc: bookCoverSrc,
+                        targetUrl: `book-view.html?bookKey=${encodeURIComponent(book.bookKey)}`,
+                        badgeHtml: `<span class="badge badge-primary badge-sm text-white font-bold shadow-md">${LessonAPI.escapeHtml(book.category || 'Book')}</span>`,
+                        metaCountText: `${Number(book.lessonCount) || 0} lesson topic${Number(book.lessonCount) === 1 ? '' : 's'}`,
+                        ctaLabel: 'Open Book',
+                        showBookSource: false,
+                        scopedTargetId: ''
+                    });
+                    return;
+                }
+
+                // Lesson-only access -> one separate individual card per assigned lesson topic
+                const cachedLessons = bookLessonsCache.get(key) || [];
+                scopedLessonIds.forEach((targetId, idx) => {
+                    const matchedLesson = cachedLessons.find((l) => matchLessonForScopeTarget(l, targetId)) || null;
+                    const resolvedLessonId = String(matchedLesson?.id || targetId || '').trim();
+                    const topicTitle = matchedLesson?.title || targetId || `Lesson Topic ${idx + 1}`;
+                    const topicSummary = cleanLessonDescription(matchedLesson?.summary || book.description);
+                    const topicImageSrc = matchedLesson
+                        ? extractCrispLessonImage(matchedLesson, bookCoverSrc)
+                        : '';
+                    const slugPart = LessonAPI.slugify(resolvedLessonId || topicTitle || `topic-${idx + 1}`);
+                    const cardDomId = `library-card-topic-${key.replace(/[^a-z0-9_-]/gi, '-')}-${slugPart.replace(/[^a-z0-9_-]/gi, '-')}-${idx}`;
+
+                    cards.push({
+                        mode: 'lesson',
+                        book,
+                        key,
+                        bookCoverSrc,
+                        cardDomId,
+                        title: topicTitle,
+                        summary: topicSummary,
+                        imageSrc: topicImageSrc,
+                        targetUrl: `book-view.html?bookKey=${encodeURIComponent(book.bookKey)}&lessonId=${encodeURIComponent(resolvedLessonId)}`,
+                        badgeHtml: `<span class="badge badge-info badge-sm text-white font-bold shadow-md backdrop-blur-xs gap-1"><i class="fa-solid fa-sparkles text-[10px]"></i> Lesson Topic</span>`,
+                        metaCountText: '1 assigned topic',
+                        ctaLabel: 'Open Lesson',
+                        showBookSource: true,
+                        scopedTargetId: targetId
+                    });
+                });
+            });
+
+            return cards;
+        }
+
+        function filterBooks(forceRender = false) {
+            const grid = document.getElementById('bookGrid');
+            if (!grid) return;
+
+            if (isLoadingBooks) {
+                renderBooksLoadingSpinner();
+                return;
+            }
+
+            const globalSearch = document.getElementById('global-book-search-input');
+            const localSearch = document.getElementById('dashboard-local-search');
+            const query = ((localSearch && localSearch.value) || (globalSearch && globalSearch.value) || '').toLowerCase().trim();
+
+            const { canSeeAll, allowedBooks, fullBookSet, lessonScopedBookMap } = parseAccountBookPermissions();
+
+            const visibleBooks = libraryBooks.filter(book => {
+                const key = LessonAPI.slugify(book.bookKey);
+                const permitted = canSeeAll || allowedBooks.has(key);
+                if (!permitted) return false;
+
+                const hasFullBookAccess = canSeeAll || fullBookSet.has(key);
+                const scopedLessonIds = !hasFullBookAccess ? (lessonScopedBookMap.get(key) || []) : [];
+                const cachedLessons = bookLessonsCache.get(key) || [];
+
+                if (!query) return true;
+
+                if (!hasFullBookAccess && scopedLessonIds.length > 0) {
+                    return scopedLessonIds.some(targetId => {
+                        const matched = cachedLessons.find(l => matchLessonForScopeTarget(l, targetId));
+                        const hay = `${matched?.title || ''} ${matched?.summary || ''} ${targetId} ${book.title || ''} ${book.category || ''}`.toLowerCase();
+                        return hay.includes(query);
+                    });
+                }
+
+                const lessonTitles = cachedLessons.map(l => `${l.title || ''} ${l.summary || ''}`).join(' ');
+                const cleanDesc = cleanLessonDescription(book.description).toLowerCase();
+                const searchable = `${book.title || ''} ${cleanDesc} ${book.category || ''} ${book.bookKey || ''} ${lessonTitles}`.toLowerCase();
+                return searchable.includes(query);
+            });
+
+            const cardEntries = buildIndividualLibraryCards(visibleBooks, canSeeAll, fullBookSet, lessonScopedBookMap).filter(entry => {
+                if (!query) return true;
+                const hay = `${entry.title || ''} ${entry.summary || ''} ${entry.book?.title || ''} ${entry.book?.category || ''} ${entry.scopedTargetId || ''}`.toLowerCase();
+                return hay.includes(query);
+            });
+
+            const assignedStatEl = document.getElementById('stat-assigned-count');
+            if (assignedStatEl) {
+                assignedStatEl.textContent = String(cardEntries.length);
+            }
+
+            const nextSignature = JSON.stringify({
+                query,
+                canSeeAll,
+                allowedBooks: Array.from(allowedBooks),
+                cards: cardEntries.map(c => `${c.cardDomId}:${c.title}:${c.imageSrc}:${(bookLessonsCache.get(c.key) || []).length}`)
+            });
+
+            if (!forceRender && nextSignature === lastRenderedSignature) {
+                return;
+            }
+            lastRenderedSignature = nextSignature;
+
+            grid.innerHTML = '';
+            if (!cardEntries.length) {
+                const noBooks = document.createElement('div');
+                noBooks.className = 'col-span-full rounded-3xl border border-dashed border-base-300 bg-base-100 p-12 text-center text-base-content/60 shadow-xs';
+                noBooks.innerHTML = !canSeeAll && allowedBooks.size === 0
+                    ? `<div class="flex flex-col items-center gap-3"><span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary text-2xl"><i class="fa-solid fa-lock"></i></span><h3 class="text-lg font-extrabold text-base-content">No Lessons Assigned Yet</h3><p class="max-w-md text-sm text-base-content/65">There are currently no lessons assigned to your account. Please contact your teacher or administrator to unlock your first lesson.</p></div>`
+                    : `<div class="flex flex-col items-center gap-2"><i class="fa-solid fa-magnifying-glass text-2xl text-base-content/40"></i><p class="text-sm font-medium">No lessons found matching your search.</p></div>`;
+                grid.appendChild(noBooks);
+                return;
+            }
+
+            cardEntries.forEach(entry => {
+                const bookSourceBadgeHtml = entry.showBookSource
+                    ? `<div class="mt-3 flex items-center gap-2.5 rounded-xl border border-base-300/80 bg-base-200/70 px-3 py-2">
+                           <img id="${entry.cardDomId}-book-cover" src="${LessonAPI.escapeHtml(entry.bookCoverSrc)}" alt="${LessonAPI.escapeHtml(entry.book.title || 'Book')}" class="h-6 w-6 shrink-0 rounded-md object-cover border border-base-300" onerror="this.src='images/bab.png'">
+                           <span class="truncate text-[11px] font-semibold text-base-content/75">Book: ${LessonAPI.escapeHtml(entry.book.title || 'Untitled book')}</span>
+                       </div>`
+                    : '';
+
+                const card = document.createElement('article');
+                card.id = entry.cardDomId;
+                card.className = 'group card overflow-hidden rounded-3xl border border-base-300/90 bg-base-100 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-xl hover:border-primary/40';
+                card.innerHTML = `
+                    <figure class="lesson-media-frame">
+                        ${!entry.imageSrc ? `<div id="${entry.cardDomId}-shimmer" class="lesson-media-shimmer"></div>` : ''}
+                        <img id="${entry.cardDomId}-img" class="crisp-lesson-img ${!entry.imageSrc ? 'opacity-0' : 'opacity-100'}" src="${LessonAPI.escapeHtml(entry.imageSrc)}" alt="${LessonAPI.escapeHtml(entry.title)}" loading="eager" decoding="sync" onerror="this.src='images/bab.png'; this.classList.remove('opacity-0');">
+                        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/35 via-black/10 to-transparent"></div>
+                        <div class="absolute left-3.5 top-3.5 flex flex-wrap gap-1.5">${entry.badgeHtml}</div>
+                    </figure>
+                    <div class="card-body flex flex-1 flex-col justify-between p-5">
+                        <div>
+                            <h3 id="${entry.cardDomId}-title" class="text-base sm:text-lg font-extrabold text-base-content leading-snug group-hover:text-primary transition-colors">${LessonAPI.escapeHtml(entry.title)}</h3>
+                            <p id="${entry.cardDomId}-desc" class="mt-1.5 line-clamp-2 text-xs sm:text-[13px] text-base-content/65 leading-relaxed">${LessonAPI.escapeHtml(entry.summary)}</p>
+                            ${bookSourceBadgeHtml}
+                            <div class="mt-3 flex items-center justify-between text-[11px] font-medium text-base-content/50">
+                                <span><i class="fa-regular fa-file-lines mr-1"></i> ${LessonAPI.escapeHtml(entry.metaCountText)}</span>
+                                <span class="text-primary font-semibold group-hover:translate-x-0.5 transition-transform">Start <i class="fa-solid fa-arrow-right text-[10px]"></i></span>
+                            </div>
+                        </div>
+                        <div class="card-actions mt-4 pt-3 border-t border-base-200/80">
+                            <a href="${entry.targetUrl}" class="btn btn-primary btn-sm sm:btn-md w-full rounded-xl text-white font-bold shadow-xs gap-2">
+                                <i class="fa-solid fa-book-open"></i> ${LessonAPI.escapeHtml(entry.ctaLabel)}
+                            </a>
+                        </div>
+                    </div>`;
+                grid.appendChild(card);
+
+                // Fallback async hydration for this specific individual lesson card if cache wasn't ready yet
+                if (entry.mode === 'lesson' && !entry.imageSrc) {
+                    (async () => {
+                        try {
+                            const detail = await LessonAPI.getBookData(entry.book.bookKey);
+                            const lessons = Array.isArray(detail?.book?.lessons) ? detail.book.lessons : [];
+                            if (lessons.length) bookLessonsCache.set(entry.key, lessons);
+
+                            const matched = lessons.find((l) => matchLessonForScopeTarget(l, entry.scopedTargetId || entry.title));
+                            if (!matched) return;
+
+                            const crispLessonImg = extractCrispLessonImage(matched, entry.bookCoverSrc);
+                            if (crispLessonImg) await preloadImageUrl(crispLessonImg);
+
+                            const imgEl = document.getElementById(`${entry.cardDomId}-img`);
+                            const shimmerEl = document.getElementById(`${entry.cardDomId}-shimmer`);
+                            const titleEl = document.getElementById(`${entry.cardDomId}-title`);
+                            const descEl = document.getElementById(`${entry.cardDomId}-desc`);
+
+                            if (imgEl && crispLessonImg) {
+                                imgEl.src = crispLessonImg;
+                                imgEl.classList.remove('opacity-0');
+                            }
+                            if (shimmerEl) shimmerEl.remove();
+                            if (titleEl && matched.title) titleEl.textContent = matched.title;
+                            if (descEl && matched.summary) descEl.textContent = cleanLessonDescription(matched.summary);
+                        } catch (_) {}
+                    })();
+                }
+            });
+        }
+
+        function formatFriendlyTimeClean(timeStr) {
+            if (!timeStr) return '';
+            let trimmed = String(timeStr).replace(/^['"]/, '').trim();
+            const matchExisting = trimmed.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+            if (matchExisting) {
+                let hours = parseInt(matchExisting[1], 10);
+                const minutes = matchExisting[2];
+                let ampm = (matchExisting[3] || '').toUpperCase();
+
+                if (!ampm) {
+                    ampm = hours >= 12 ? 'PM' : 'AM';
+                    hours = hours % 12 || 12;
+                }
+                return `${hours}:${minutes} ${ampm}`;
+            }
+            return trimmed;
+        }
+
+        async function fetchDashboardData() {
+            const scheduleBody = document.getElementById('scheduledClassesBody');
+            if (!scheduleBody) return;
+
+            try {
+                const dashData = await fetchJsonp('initDashboard');
+
+                let currentUsername = (
+                    localStorage.getItem('username') ||
+                    localStorage.getItem('userName') ||
+                    localStorage.getItem('currentUser') ||
+                    localStorage.getItem('studentName') ||
+                    localStorage.getItem('teacherName') ||
+                    localStorage.getItem('name') || ""
+                ).toLowerCase().trim();
+
+                if (!currentUsername) {
+                    const uiUsernameEl = document.getElementById('global-username-display');
+                    if (uiUsernameEl && uiUsernameEl.textContent.trim() !== "") {
+                        currentUsername = uiUsernameEl.textContent.toLowerCase().trim();
+                        localStorage.setItem('username', currentUsername);
+                    }
+                }
+
+                const heroNameEl = document.getElementById('student-hero-name');
+                if (heroNameEl && currentUsername) {
+                    const displayRaw = localStorage.getItem('name') || localStorage.getItem('username') || currentUsername;
+                    heroNameEl.textContent = displayRaw.charAt(0).toUpperCase() + displayRaw.slice(1);
+                }
+
+                let booksChanged = false;
+                if (dashData && dashData.accounts) {
+                    const myAccount = dashData.accounts.find(acc => acc && acc.username && String(acc.username).toLowerCase().trim() === currentUsername);
+                    if (myAccount) {
+                        if (myAccount.role !== undefined && String(localStorage.getItem('role') || '') !== String(myAccount.role)) {
+                            localStorage.setItem('role', myAccount.role);
+                            booksChanged = true;
+                        }
+                        if (myAccount.books !== undefined && String(localStorage.getItem('books') || '') !== String(myAccount.books)) {
+                            localStorage.setItem('books', String(myAccount.books));
+                            booksChanged = true;
+                        }
+                    }
+                }
+
+                if (booksChanged) {
+                    await loadLibraryBooks();
+                } else if (!lastRenderedSignature) {
+                    filterBooks();
+                }
+
+                scheduleBody.innerHTML = '';
+                const sessions = Array.isArray(dashData.schedules) ? dashData.schedules : [];
+
+                if (!currentUsername) {
+                    scheduleBody.innerHTML = `
+                        <div class="text-center py-4 text-error text-xs">
+                            Please log in with a student account to view scheduled classes.
+                        </div>
+                    `;
+                    return;
+                }
+
+                const mySessions = sessions.filter(s => {
+                    const dbStudent = String(s.student || s.studentName || s.name || s.username || "").toLowerCase().trim();
+                    return dbStudent === currentUsername || dbStudent.includes(currentUsername);
+                });
+
+                const upcomingStatEl = document.getElementById('stat-upcoming-count');
+                if (upcomingStatEl) {
+                    upcomingStatEl.textContent = String(mySessions.length);
+                }
+
+                if (mySessions.length > 0) {
+                    mySessions.forEach(session => {
+                        let formattedDate = session.sessionDate || session.date || '';
+                        if (formattedDate) {
+                            try {
+                                const d = new Date(formattedDate);
+                                if (!isNaN(d)) {
+                                    formattedDate = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+                                }
+                            } catch(e) {}
+                        }
+
+                        const rawTime = session.sessionTime || session.time || '';
+                        const formattedTime = formatFriendlyTimeClean(rawTime);
+
+                        const lessonTitle = session.lessonPrebook || session.lesson || 'Class Session';
+                        const teacherName = session.teacher || 'Teacher';
+                        const meetLink = session.link || '#';
+
+                        const cardItem = document.createElement('div');
+                        cardItem.className = "bg-base-200/60 border border-base-300/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 transition-all hover:bg-base-200 hover:border-primary/40";
+
+                        cardItem.innerHTML = `
+                            <div class="flex items-start gap-3.5">
+                                <div class="hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary text-base font-bold">
+                                    <i class="fa-solid fa-video"></i>
+                                </div>
+                                <div class="flex flex-col gap-1.5">
+                                    <span class="text-sm sm:text-base font-extrabold text-base-content">${lessonTitle}</span>
+                                    <div class="flex flex-wrap items-center gap-2 text-xs text-base-content/75">
+                                        <span class="inline-flex items-center gap-1.5 rounded-lg bg-base-100 border border-base-300/80 px-2.5 py-1 font-semibold">
+                                            <i class="fa-solid fa-chalkboard-user text-primary"></i> ${teacherName}
+                                        </span>
+                                        <span class="inline-flex items-center gap-1.5 rounded-lg bg-base-100 border border-base-300/80 px-2.5 py-1 font-semibold">
+                                            <i class="fa-regular fa-calendar text-primary"></i> ${formattedDate}
+                                        </span>
+                                        <span class="inline-flex items-center gap-1.5 rounded-lg bg-base-100 border border-base-300/80 px-2.5 py-1 font-semibold">
+                                            <i class="fa-regular fa-clock text-primary"></i> ${formattedTime}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            <a href="${meetLink}" target="_blank" class="btn btn-success btn-sm sm:btn-md rounded-xl text-white font-bold gap-2 shadow-sm whitespace-nowrap self-end sm:self-auto">
+                                <i class="fa-solid fa-video"></i> Join Classroom
+                            </a>
+                        `;
+                        scheduleBody.appendChild(cardItem);
+                    });
+                } else {
+                    scheduleBody.innerHTML = `
+                        <div class="text-center py-10 text-base-content/60 text-xs sm:text-sm bg-base-200/40 rounded-2xl border border-dashed border-base-300">
+                            <i class="fa-regular fa-calendar-xmark text-3xl mb-2 opacity-50 block"></i>
+                            <p class="font-semibold text-base-content/80">No classes scheduled right now</p>
+                            <p class="text-xs mt-1">Click <strong>Find Teacher</strong> above to pre-book your next session.</p>
+                        </div>
+                    `;
+                }
+
+            } catch (err) {
+                console.error('Error fetching dashboard data:', err);
+                scheduleBody.innerHTML = `<div class="text-center py-4 text-error text-xs">Failed to load account database.</div>`;
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const savedName = localStorage.getItem('name') || localStorage.getItem('username') || '';
+            const heroNameEl = document.getElementById('student-hero-name');
+            if (heroNameEl && savedName) {
+                heroNameEl.textContent = savedName.charAt(0).toUpperCase() + savedName.slice(1);
+            }
+
+            renderBooksLoadingSpinner();
+            loadLibraryBooks();
+            fetchDashboardData();
+            setInterval(fetchDashboardData, 10000);
+
+            const searchInput = document.getElementById('global-book-search-input');
+            if (searchInput) {
+                searchInput.addEventListener('input', (e) => {
+                    const localInput = document.getElementById('dashboard-local-search');
+                    if (localInput && localInput.value !== e.target.value) {
+                        localInput.value = e.target.value;
+                    }
+                    filterBooks();
+                });
+            }
+        });
+    </script>
+</body>
+</html>

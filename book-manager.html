@@ -1,0 +1,2502 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BAB ESL | Book & Lesson Manager</title>
+  <link rel="icon" type="image/png" href="images/favicon.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" type="text/css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    :root {
+      color-scheme: light;
+      --bm-bg: #f3f7fd;
+      --bm-border: #dce7f7;
+      --bm-indigo: #4635e3;
+      --bm-indigo-dark: #3828cc;
+      --bm-ink: #1e293b;
+      --bm-muted: #64748b;
+    }
+
+    body {
+      min-width: 320px;
+      background: var(--bm-bg);
+      color: var(--bm-ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .drawer-content { min-width: 0; }
+
+    /* Flipping-Book Loader */
+    .books-loader-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.95rem;
+      min-height: 360px;
+      padding: 3rem 1.5rem;
+    }
+
+    .book-spinner-stage {
+      position: relative;
+      width: 84px;
+      height: 58px;
+      perspective: 260px;
+    }
+
+    .book-spine-base {
+      position: absolute;
+      inset: 0;
+      border-radius: 7px;
+      background: #ffffff;
+      border: 2px solid var(--bm-indigo);
+      box-shadow: 0 8px 20px rgba(70, 53, 227, 0.14);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      overflow: hidden;
+    }
+
+    .book-page-left {
+      border-right: 1.5px solid rgba(70, 53, 227, 0.25);
+      background: linear-gradient(90deg, #eef2ff 0%, #ffffff 100%);
+    }
+
+    .book-page-right {
+      background: linear-gradient(270deg, #eef2ff 0%, #ffffff 100%);
+    }
+
+    .book-flip-sheet {
+      position: absolute;
+      top: 2px;
+      left: 50%;
+      width: calc(50% - 2px);
+      height: calc(100% - 4px);
+      transform-origin: left center;
+      transform-style: preserve-3d;
+      border-radius: 0 5px 5px 0;
+      background: linear-gradient(90deg, #ffffff 0%, #e0e7ff 100%);
+      border: 1.5px solid rgba(70, 53, 227, 0.45);
+      border-left: none;
+      animation: flipBookPage 1.15s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+    }
+
+    .book-flip-sheet.sheet-two {
+      animation-delay: 0.38s;
+      opacity: 0.85;
+    }
+
+    .book-flip-sheet.sheet-three {
+      animation-delay: 0.76s;
+      opacity: 0.65;
+    }
+
+    @keyframes flipBookPage {
+      0% { transform: rotateY(0deg); }
+      50% { transform: rotateY(-165deg); }
+      100% { transform: rotateY(0deg); }
+    }
+
+    .books-loader-label {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #475569;
+      letter-spacing: -0.01em;
+    }
+
+    /* Cover-First Books Grid */
+    .book-cover-card {
+      background: #ffffff;
+      border: 1px solid var(--bm-border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .book-cover-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+    }
+    .book-cover-thumb {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: #e2e8f0;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .book-cover-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Wide Top Lesson Header Bar */
+    .ref-lesson-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      width: 100%;
+      max-width: 1720px;
+      margin: 0 auto;
+      padding: 1rem clamp(0.75rem, 1.8vw, 1.5rem) 0.75rem;
+      background: var(--bm-bg);
+    }
+
+    .ref-title-group {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .ref-back-circle {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 9999px;
+      border: 2px solid #0f172a;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #0f172a;
+      background: #fff;
+      font-size: 0.85rem;
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    .ref-back-circle:hover {
+      background: #f1f5f9;
+      transform: translateX(-1px);
+    }
+
+    .ref-lesson-heading {
+      font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: #0f172a;
+      line-height: 1.2;
+    }
+    .ref-lesson-heading span {
+      color: var(--bm-indigo);
+    }
+
+    .ref-top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .ref-tools-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      height: 2.3rem;
+      padding: 0 0.95rem;
+      border-radius: 9px;
+      background: #fdf6ec;
+      border: 1px solid #f7e4c6;
+      color: #d97706;
+      font-size: 0.82rem;
+      font-weight: 700;
+      transition: all 0.15s ease;
+    }
+    .ref-tools-btn:hover { background: #faebd4; }
+
+    .ref-preview-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      height: 2.3rem;
+      padding: 0 1.15rem;
+      border-radius: 9px;
+      background: var(--bm-indigo);
+      color: #fff;
+      font-size: 0.82rem;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(70, 53, 227, 0.25);
+      transition: all 0.15s ease;
+    }
+    .ref-preview-btn:hover { background: var(--bm-indigo-dark); }
+
+    /* Wide Main Sheet Wrapper */
+    .ref-workspace-wrap {
+      width: 100%;
+      max-width: 1720px;
+      margin: 0 auto;
+      padding: 0 clamp(0.75rem, 1.8vw, 1.5rem) 2.5rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ref-tabs-strip {
+      display: flex;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 0.2rem;
+      padding-left: 0.15rem;
+      position: relative;
+      z-index: 2;
+    }
+
+    .ref-folder-tab {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.72rem 1.05rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #64748b;
+      background: transparent;
+      border: 1px solid transparent;
+      border-bottom: none;
+      border-radius: 10px 10px 0 0;
+      white-space: nowrap;
+      cursor: grab;
+      user-select: none;
+      transition: color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+    }
+    .ref-folder-tab:active { cursor: grabbing; }
+    .ref-folder-tab:hover {
+      color: #1e293b;
+      background: rgba(255, 255, 255, 0.65);
+    }
+    .ref-folder-tab.active {
+      color: #1e293b;
+      font-weight: 800;
+      background: #ffffff;
+      border-color: var(--bm-border);
+      box-shadow: 0 -2px 8px rgba(15, 23, 42, 0.02);
+    }
+    .ref-folder-tab.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 3px;
+      background: #ffffff;
+    }
+
+    .ref-tab-add-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2rem;
+      height: 2rem;
+      margin-bottom: 0.35rem;
+      margin-left: 0.35rem;
+      border-radius: 8px;
+      border: 1px dashed #cbd5e1;
+      color: #64748b;
+      background: rgba(255, 255, 255, 0.75);
+      font-size: 0.78rem;
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .ref-tab-add-btn:hover {
+      border-color: var(--bm-indigo);
+      color: var(--bm-indigo);
+      background: #fff;
+    }
+
+    .ref-sheet-card {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid var(--bm-border);
+      border-radius: 0 14px 14px 14px;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.035);
+      overflow: hidden;
+    }
+
+    .ref-table-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 150px 150px;
+      align-items: center;
+      padding: 0.85rem 1.75rem;
+      border-bottom: 1px solid #edf2f7;
+      background: #ffffff;
+    }
+
+    .ref-col-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #475569;
+      text-align: center;
+    }
+
+    .ref-action-header-stack {
+      grid-column: 2 / 4;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .ref-create-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.38rem 0.95rem;
+      border-radius: 7px;
+      background: #e3e8ff;
+      color: #4338ca;
+      font-size: 0.78rem;
+      font-weight: 700;
+      transition: all 0.15s ease;
+    }
+    .ref-create-pill:hover { background: #d5ddff; }
+
+    .ref-subcols {
+      display: grid;
+      grid-template-columns: 150px 150px;
+      width: 100%;
+      border-top: 1px solid #f1f5f9;
+      padding-top: 0.45rem;
+    }
+
+    .ref-content-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 150px 150px;
+      align-items: start;
+      padding: 1.75rem 1.75rem;
+      border-bottom: 1px solid #f1f5f9;
+      min-height: 310px;
+    }
+
+    .ref-content-cell {
+      display: flex;
+      justify-content: flex-start;
+      padding-right: 1.5rem;
+      width: 100%;
+    }
+
+    .ref-lesson-preview-block {
+      width: 100%;
+      max-width: 100%;
+      color: #0f172a;
+      font-size: 0.9rem;
+      line-height: 1.65;
+    }
+
+    .ref-lesson-preview-block .topic-num-title {
+      font-size: 1rem;
+      font-weight: 800;
+      color: #0f172a;
+      padding-bottom: 0.35rem;
+      border-bottom: 1.5px solid #334155;
+      margin-bottom: 0.45rem;
+    }
+
+    .ref-lesson-preview-block .lesson-target-line {
+      font-size: 0.84rem;
+      color: #1e293b;
+      margin-bottom: 0.85rem;
+    }
+
+    .ref-lesson-preview-block .section-green-bar {
+      background: #bdf4b8;
+      color: #166534;
+      font-size: 0.76rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 0.25rem 0.55rem;
+      margin: 0.85rem 0 0.5rem;
+    }
+
+    .ref-row-action-cell {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding-top: 0.25rem;
+    }
+
+    .ref-edit-pill {
+      padding: 0.38rem 1rem;
+      border-radius: 6px;
+      background: #e0f2fe;
+      color: #0284c7;
+      font-size: 0.78rem;
+      font-weight: 700;
+      transition: all 0.15s ease;
+    }
+    .ref-edit-pill:hover { background: #bae6fd; }
+
+    .ref-delete-pill {
+      padding: 0.38rem 1rem;
+      border-radius: 6px;
+      background: #fee2e2;
+      color: #dc2626;
+      font-size: 0.78rem;
+      font-weight: 700;
+      transition: all 0.15s ease;
+    }
+    .ref-delete-pill:hover { background: #fecaca; }
+
+    .ref-table-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.95rem 1.75rem;
+      background: #ffffff;
+    }
+
+    .ref-showing-text { font-size: 0.85rem; color: #334155; }
+    .ref-showing-text strong { font-weight: 800; color: #0f172a; }
+    .ref-pagination-pills { display: inline-flex; align-items: center; gap: 0.3rem; }
+
+    .ref-page-btn {
+      height: 2.05rem;
+      padding: 0 0.75rem;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #64748b;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      transition: all 0.15s ease;
+    }
+    .ref-page-btn:hover:not(:disabled) { background: #e2e8f0; color: #0f172a; }
+    .ref-page-btn.active { background: #dbeafe; color: #1d4ed8; border-color: #bfdbfe; font-weight: 800; }
+    .ref-page-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .yt-embed-frame-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 720px;
+      aspect-ratio: 16 / 9;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+      background: #0f172a;
+      margin: 0.75rem 0;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+    }
+    .yt-embed-frame-wrap iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+
+    .fixed-resource-card {
+      width: 100%;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #ffffff;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+    }
+    .fixed-resource-media {
+      width: 100%;
+      height: 220px;
+      flex: 0 0 220px;
+      overflow: hidden;
+      background: #e2e8f0;
+      position: relative;
+    }
+    .fixed-resource-media img, .fixed-resource-media iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border: 0;
+    }
+    .fixed-resource-body {
+      padding: 0.75rem 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .draggable-seq-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      cursor: grab;
+      user-select: none;
+    }
+    .draggable-seq-row.active { border-color: var(--bm-indigo); background: #eef2ff; }
+
+    .editor-surface {
+      min-height: 200px;
+      outline: none;
+      line-height: 1.7;
+      overflow-wrap: anywhere;
+    }
+    .editor-surface:empty:before {
+      content: attr(data-placeholder);
+      color: #94a3b8;
+    }
+
+    .cover-wysiwyg-zone {
+      width: 100%;
+      min-height: 170px;
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+      cursor: pointer;
+      outline: none;
+    }
+    .cover-wysiwyg-zone:hover, .cover-wysiwyg-zone:focus, .cover-wysiwyg-zone.drag-active {
+      border-color: var(--bm-indigo);
+      background: #eef2ff;
+    }
+    .cover-wysiwyg-zone img {
+      width: 100%;
+      height: 170px;
+      object-fit: cover;
+      display: block;
+    }
+
+    @media (max-width: 768px) {
+      .ref-table-head { grid-template-columns: minmax(0, 1fr) 90px 90px; padding: 0.75rem 0.85rem; }
+      .ref-action-header-stack { grid-column: 2 / 4; }
+      .ref-subcols { grid-template-columns: 90px 90px; }
+      .ref-content-row { grid-template-columns: minmax(0, 1fr) 90px 90px; padding: 1.15rem 0.85rem; }
+      .ref-content-cell { padding-right: 0.75rem; }
+    }
+  
+    .dialogue-speaker-big {
+      font-size: 1.15em;
+      font-weight: 800;
+      color: #1d4ed8;
+      letter-spacing: 0.01em;
+    }
+
+  
+    /* Sticky WYSIWYG Toolbar & Sticky Interactive Quiz Presets Header inside Content Modal */
+    #wysiwyg-wrapper {
+      overflow: visible !important;
+    }
+    #editor-sticky-toolbar {
+      position: sticky;
+      top: -1.5rem;
+      z-index: 35;
+      border-top-left-radius: 0.75rem;
+      border-top-right-radius: 0.75rem;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    }
+    #quiz-presets-sticky-bar {
+      position: sticky;
+      top: -1.5rem;
+      z-index: 34;
+      background: #eef2ff;
+      border-radius: 0.65rem;
+      padding: 0.65rem 0.75rem;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.12);
+    }
+
+  </style>
+</head>
+<body class="min-h-screen">
+  <div class="drawer lg:drawer-open min-h-screen">
+    <input id="main-drawer" type="checkbox" class="drawer-toggle">
+    <div class="drawer-content flex min-h-screen flex-col">
+      <header class="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur">
+        <div id="topnav-placeholder"></div>
+      </header>
+
+      <div class="ref-lesson-topbar">
+        <div class="ref-title-group">
+          <a href="admin-dashboard.html" class="ref-back-circle" title="Back to Admin Dashboard">
+            <i class="fa-solid fa-arrow-left"></i>
+          </a>
+          <button type="button" id="back-to-books-btn" class="btn btn-ghost btn-xs hidden font-bold text-indigo-700" onclick="showBooksOverview()">
+            <i class="fa-solid fa-book"></i> All Books
+          </button>
+          <h1 class="ref-lesson-heading">
+            <span id="topbar-lesson-title">Books</span>
+          </h1>
+        </div>
+
+        <div class="ref-top-actions">
+          <button type="button" id="topbar-tools-btn" class="ref-tools-btn hidden" onclick="openToolsModal()">
+            <i class="fa-solid fa-toolbox"></i> Tools
+          </button>
+          <button type="button" id="topbar-preview-btn" class="ref-preview-btn hidden" onclick="previewCurrentLesson()">
+            Preview
+          </button>
+          <button type="button" class="btn btn-primary btn-sm h-9 min-h-0 rounded-lg text-white" onclick="openCreateBook()">
+            <i class="fa-solid fa-plus"></i> New Book
+          </button>
+        </div>
+      </div>
+
+      <div id="api-warning" class="mx-6 mb-3 alert alert-warning hidden text-sm rounded-xl">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span>Configure <code>LESSON_MASTER_API_URL</code> in <code>scripts/config.js</code> with your deployed LessonMaster Apps Script <code>/exec</code> URL.</span>
+      </div>
+
+      <!-- STEP 1: COVER-FIRST BOOKS OVERVIEW -->
+      <section id="books-grid-view" class="w-full max-w-[1720px] mx-auto px-4 sm:px-6 pb-10">
+        <div id="books-cover-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5"></div>
+      </section>
+
+      <!-- STEP 2: LESSON TAB EDITOR (SHOWN WHEN EDIT IS CLICKED) -->
+      <main id="lesson-editor-view" class="ref-workspace-wrap hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 bg-white border border-slate-200 rounded-xl px-4 py-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Active Book:</span>
+            <select id="quick-book-select" onchange="selectBook(this.value)" class="select select-bordered select-xs bg-white text-xs font-bold text-slate-700" title="Switch Book">
+              <option value="">Select Book...</option>
+            </select>
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400 ml-2">Topic:</span>
+            <select id="quick-lesson-select" onchange="selectLesson(this.value)" class="select select-bordered select-xs bg-white text-xs font-bold text-slate-700" title="Switch Lesson Topic">
+              <option value="">Select Lesson...</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn-ghost btn-xs font-bold text-slate-600" onclick="showBooksOverview()">
+            <i class="fa-solid fa-arrow-left"></i> Back to Book Covers
+          </button>
+        </div>
+
+        <div class="ref-tabs-strip" id="section-tabs-bar" title="Drag tabs to reorder sequence"></div>
+
+        <div class="ref-sheet-card">
+          <div class="ref-table-head">
+            <div class="ref-col-label">Content</div>
+            <div class="ref-action-header-stack">
+              <button type="button" class="ref-create-pill" onclick="openCreateContentModal()">
+                <i class="fa-solid fa-plus text-[11px]"></i> Create
+              </button>
+              <div class="ref-subcols">
+                <div class="ref-col-label">Edit</div>
+                <div class="ref-col-label">Delete</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="tab-table-body"></div>
+
+          <div class="ref-table-footer">
+            <div class="ref-showing-text" id="showing-counter">
+              Showing <strong>0</strong> to <strong>0</strong> of <strong>0</strong> results
+            </div>
+            <div class="ref-pagination-pills" id="pagination-controls">
+              <button type="button" class="ref-page-btn" disabled>Previous</button>
+              <button type="button" class="ref-page-btn active">1</button>
+              <button type="button" class="ref-page-btn" disabled>Next</button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <div class="drawer-side z-[900]">
+      <label for="main-drawer" class="drawer-overlay" aria-label="close sidebar"></label>
+      <div id="navbar-placeholder" class="menu min-h-full w-64 border-r border-base-300 bg-base-100 p-4 lg:w-20"></div>
+    </div>
+  </div>
+
+  <!-- Create / Edit Section Content Modal -->
+  <dialog id="content-editor-modal" class="modal">
+    <div class="modal-box max-w-5xl rounded-2xl p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600" id="modal-section-badge">Section Editor</span>
+          <h3 class="text-lg font-extrabold text-slate-900" id="modal-editor-heading">Edit Section Content</h3>
+        </div>
+        <button type="button" class="btn btn-xs btn-circle btn-ghost" onclick="closeContentModal()">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label class="form-control">
+          <span class="label-text text-xs font-bold mb-1">Lesson Title</span>
+          <input id="modal-lesson-title" class="input input-bordered input-sm rounded-lg" maxlength="160">
+        </label>
+        <label class="form-control">
+          <span class="label-text text-xs font-bold mb-1">Lesson Target / Summary</span>
+          <input id="modal-lesson-summary" class="input input-bordered input-sm rounded-lg">
+        </label>
+      </div>
+
+      <div id="wysiwyg-wrapper" class="overflow-hidden rounded-xl border border-slate-300 bg-white">
+        <div id="editor-sticky-toolbar" class="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 p-2">
+          <div class="flex items-center gap-1 mr-1" title="Font Size (px)">
+            <i class="fa-solid fa-text-height text-[11px] text-slate-500 ml-1"></i>
+            <select id="editor-font-size-select" class="select select-bordered select-xs h-7 min-h-0 px-1.5 text-xs font-bold bg-white" onmousedown="event.stopPropagation()" onchange="applyEditorFontSize(this.value)">
+              <option value="">Size</option>
+              <option value="10">10</option>
+              <option value="11">11</option>
+              <option value="12">12</option>
+              <option value="14">14</option>
+              <option value="16">16</option>
+              <option value="18">18</option>
+              <option value="20">20</option>
+              <option value="23">23</option>
+              <option value="24">24</option>
+              <option value="28">28</option>
+              <option value="32">32</option>
+              <option value="36">36</option>
+            </select>
+            <input id="editor-font-size-custom" type="number" min="8" max="72" placeholder="px" class="input input-bordered input-xs h-7 w-14 px-1.5 text-xs font-bold bg-white" title="Custom font size (e.g. 11, 12, 23)" onkeydown="if(event.key==='Enter'){event.preventDefault();applyEditorFontSize(this.value);}" onchange="applyEditorFontSize(this.value)">
+          </div>
+          <span class="mx-1 border-l border-slate-300 h-4"></span>
+          <button type="button" class="btn btn-xs btn-ghost" onmousedown="event.preventDefault()" onclick="formatEditor('bold')"><i class="fa-solid fa-bold"></i></button>
+          <button type="button" class="btn btn-xs btn-ghost" onmousedown="event.preventDefault()" onclick="formatEditor('italic')"><i class="fa-solid fa-italic"></i></button>
+          <button type="button" class="btn btn-xs btn-ghost" onmousedown="event.preventDefault()" onclick="formatEditor('underline')"><i class="fa-solid fa-underline"></i></button>
+          <span class="mx-1 border-l border-slate-300 h-4"></span>
+          <button type="button" class="btn btn-xs btn-ghost" onmousedown="event.preventDefault()" onclick="formatEditor('insertUnorderedList')"><i class="fa-solid fa-list-ul"></i></button>
+          <button type="button" class="btn btn-xs btn-ghost" onmousedown="event.preventDefault()" onclick="formatEditor('insertOrderedList')"><i class="fa-solid fa-list-ol"></i></button>
+          <button type="button" class="btn btn-xs btn-ghost" onmousedown="event.preventDefault()" onclick="formatBlock('h2')"><i class="fa-solid fa-heading"></i></button>
+          <button type="button" class="btn btn-xs btn-ghost" onmousedown="event.preventDefault()" onclick="insertGreenHeader()"><i class="fa-solid fa-highlighter text-emerald-600"></i> Green Banner</button>
+          <button type="button" class="btn btn-xs btn-ghost" onmousedown="event.preventDefault()" onclick="insertEditorImage()"><i class="fa-regular fa-image"></i> Image</button>
+          <button type="button" class="btn btn-xs btn-ghost" onmousedown="event.preventDefault()" onclick="insertEditorYoutube()"><i class="fa-brands fa-youtube text-red-600"></i> YouTube</button>
+          <button type="button" id="btn-listening-dialogue-preset" class="hidden btn btn-xs bg-blue-600 hover:bg-blue-700 text-white border-0" onmousedown="event.preventDefault()" onclick="applyListeningDialoguePreset()"><i class="fa-solid fa-user-check mr-1"></i>Dialogue Name Preset (Big + Bold + :)</button>
+        </div>
+        <div id="section-editor" class="editor-surface p-4 text-sm" contenteditable="true" spellcheck="true" data-placeholder="Type or paste lesson content..."></div>
+      </div>
+
+      <div id="modal-resources-box" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold uppercase text-slate-700">Lesson Resources</span>
+          <span id="resource-count" class="badge badge-primary badge-sm text-white">0</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <select id="resource-type" class="select select-bordered select-sm bg-white" onchange="toggleResourceFields()">
+            <option value="image">Picture / Image Card</option>
+            <option value="youtube">YouTube Link (Iframe)</option>
+          </select>
+          <input id="resource-title" class="input input-bordered input-sm bg-white" placeholder="Title">
+          <input id="resource-description" class="input input-bordered input-sm bg-white" placeholder="Caption / Notes">
+        </div>
+        <div id="resource-image-field" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input id="resource-image-file" type="file" accept="image/*" class="file-input file-input-bordered file-input-sm w-full bg-white" onchange="previewUploadedResourceFile(event)">
+          <input id="resource-image-url" class="input input-bordered input-sm w-full bg-white" type="url" placeholder="https://example.com/image.jpg" oninput="previewResourceUrlInput()">
+        </div>
+        <div id="resource-video-field" class="hidden">
+          <input id="resource-video-url" class="input input-bordered input-sm w-full bg-white" type="url" placeholder="https://www.youtube.com/watch?v=...">
+        </div>
+        <button id="resource-save-button" type="button" class="btn btn-primary btn-xs text-white" onclick="saveResourceFromForm()">
+          <i class="fa-solid fa-plus"></i> Add Resource
+        </button>
+        <div id="resource-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- QUIZ_PRACTICE Visual Preset Builder -->
+      <div id="modal-quiz-builder-box" class="hidden rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-4">
+        <div id="quiz-presets-sticky-bar" class="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-200">
+          <div>
+            <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">Interactive Quiz Presets</span>
+            <p class="text-[11px] text-slate-500">Add a preset section below. Changes sync automatically with Book View.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" class="btn btn-xs bg-indigo-600 hover:bg-indigo-700 text-white border-0" onclick="addQuizPresetPart('mcq')">+ Multiple Choice</button>
+            <button type="button" class="btn btn-xs bg-emerald-600 hover:bg-emerald-700 text-white border-0" onclick="addQuizPresetPart('true_false')">+ True / False</button>
+            <button type="button" class="btn btn-xs bg-amber-600 hover:bg-amber-700 text-white border-0" onclick="addQuizPresetPart('fill_blank')">+ Fill in the Blank</button>
+            <button type="button" class="btn btn-xs bg-purple-600 hover:bg-purple-700 text-white border-0" onclick="addQuizPresetPart('scramble')">+ Scramble Letters</button>
+            <button type="button" class="btn btn-xs bg-sky-600 hover:bg-sky-700 text-white border-0" onclick="addQuizPresetPart('matching')">+ Connecting Dots</button>
+          </div>
+        </div>
+        <div id="quiz-builder-parts-list" class="space-y-4"></div>
+      </div>
+
+      <div class="modal-action pt-2">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="closeContentModal()">Cancel</button>
+        <button type="button" id="btn-save-modal-lesson" class="btn btn-primary btn-sm text-white px-6" onclick="saveCurrentLesson()">
+          <i class="fa-solid fa-floppy-disk"></i> Save Changes
+        </button>
+      </div>
+    </div>
+    
+  </dialog>
+
+  <!-- Tools Modal -->
+  <dialog id="tools-modal" class="modal">
+    <div class="modal-box max-w-4xl rounded-2xl p-6 space-y-5 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-toolbox text-amber-500"></i> Book & Lesson Tools
+        </h3>
+        <button type="button" class="btn btn-xs btn-circle btn-ghost" onclick="closeToolsModal()">✕</button>
+      </div>
+
+      <div role="tablist" class="tabs tabs-boxed bg-slate-100 p-1 rounded-xl">
+        <button type="button" id="tool-tab-btn-books" class="tab tab-active font-bold text-xs" onclick="switchToolSubtab('books')">1. Book Cover & Details</button>
+        <button type="button" id="tool-tab-btn-topics" class="tab font-bold text-xs" onclick="switchToolSubtab('topics')">2. Lesson Topics</button>
+        <button type="button" id="tool-tab-btn-sections" class="tab font-bold text-xs" onclick="switchToolSubtab('sections')">3. Sequence Tabs</button>
+      </div>
+
+      <div id="tool-panel-books" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
+          <div class="sm:col-span-5 space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div id="edit-cover-dropzone" tabindex="0" class="cover-wysiwyg-zone" onclick="document.getElementById('cover-upload').click()" onpaste="handleCoverPaste(event, 'edit')">
+              <img id="cover-preview" class="hidden" alt="Book cover" src="">
+              <div id="cover-placeholder" class="p-4 text-center space-y-1">
+                <i class="fa-regular fa-image text-2xl text-indigo-500"></i>
+                <p class="text-xs font-bold text-slate-700">Paste (Ctrl+V) or Upload Cover</p>
+              </div>
+            </div>
+            <input id="book-cover-url" type="url" class="input input-bordered input-xs bg-white w-full" placeholder="https://example.com/cover.jpg" oninput="handleCoverUrlInput(this.value, 'edit')">
+            <input id="cover-upload" type="file" accept="image/*" class="hidden" onchange="handleCoverUpload(event)">
+          </div>
+          <div class="sm:col-span-7 space-y-3">
+            <label class="form-control"><span class="label-text text-xs font-bold mb-1">Book Title</span><input id="book-title" class="input input-bordered input-sm bg-white"></label>
+            <label class="form-control"><span class="label-text text-xs font-bold mb-1">Category</span><input id="book-category" class="input input-bordered input-sm bg-white"></label>
+            <label class="form-control"><span class="label-text text-xs font-bold mb-1">Description</span><textarea id="book-description" class="textarea textarea-bordered textarea-sm bg-white" rows="3"></textarea></label>
+          </div>
+        </div>
+        <div class="flex justify-end">
+          <button type="button" id="btn-save-book-tools" class="btn btn-primary btn-sm text-white px-5" onclick="saveBookDetails()">Save Book Details</button>
+        </div>
+      </div>
+
+      <div id="tool-panel-topics" class="hidden space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold text-slate-600">Lesson topics in this book:</span>
+            <p class="text-[11px] text-slate-400">Drag rows or use ▲ / ▼ arrows to reorder, then click Save Topic Order.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-save-topic-order" class="btn btn-success btn-xs text-white hidden" onclick="saveLessonTopicsOrder()">
+              <i class="fa-solid fa-check"></i> Save Topic Order
+            </button>
+            <button type="button" class="btn btn-primary btn-xs text-white" onclick="createLesson()">
+              <i class="fa-solid fa-plus"></i> Add Lesson Topic
+            </button>
+          </div>
+        </div>
+        <div id="tools-lessons-list" class="space-y-2 max-h-72 overflow-y-auto"></div>
+      </div>
+
+      <div id="tool-panel-sections" class="hidden space-y-3">
+        <div id="sequence-list" class="space-y-1.5 max-h-64 overflow-y-auto"></div>
+        <div class="flex justify-end">
+          <button type="button" class="btn btn-primary btn-xs text-white px-4" onclick="saveCurrentLesson()">Save Sequence Order</button>
+        </div>
+      </div>
+    </div>
+    
+  </dialog>
+
+  <!-- Create Book Modal -->
+  <dialog id="create-book-modal" class="modal">
+    <div class="modal-box max-w-lg rounded-2xl space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+        <h3 class="text-lg font-extrabold">Create a new book</h3>
+        <button type="button" class="btn btn-xs btn-circle btn-ghost" onclick="closeCreateBook()">✕</button>
+      </div>
+      <form id="create-book-form" onsubmit="submitCreateBook(event)" class="space-y-3">
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+          <div id="new-cover-dropzone" tabindex="0" class="cover-wysiwyg-zone" style="min-height:130px" onclick="document.getElementById('new-cover-upload').click()" onpaste="handleCoverPaste(event, 'create')">
+            <img id="new-cover-preview" class="hidden" style="height:130px" alt="New cover" src="">
+            <div id="new-cover-placeholder" class="p-3 text-center">
+              <p class="text-xs font-bold text-slate-700">Paste (Ctrl+V) or Click to Upload Cover</p>
+            </div>
+          </div>
+          <input id="new-book-cover-url" type="url" class="input input-bordered input-xs bg-white w-full" placeholder="Or paste cover image URL (https://...)" oninput="handleCoverUrlInput(this.value, 'create')">
+          <input id="new-cover-upload" type="file" accept="image/*" class="hidden" onchange="handleNewCoverUpload(event)">
+        </div>
+        <label class="form-control"><span class="label-text mb-1 text-xs font-bold">Book title *</span><input id="new-book-title" class="input input-bordered input-sm" required maxlength="120"></label>
+        <label class="form-control"><span class="label-text mb-1 text-xs font-bold">Category</span><input id="new-book-category" class="input input-bordered input-sm"></label>
+        <label class="form-control"><span class="label-text mb-1 text-xs font-bold">Description</span><textarea id="new-book-description" class="textarea textarea-bordered textarea-sm"></textarea></label>
+        <div class="modal-action">
+          <button type="button" class="btn btn-ghost btn-sm" onclick="closeCreateBook()">Cancel</button>
+          <button id="create-book-submit" type="submit" class="btn btn-primary btn-sm text-white">Create book</button>
+        </div>
+      </form>
+    </div>
+    
+  </dialog>
+
+  
+  <!-- Clean In-App Input Modal (Replaces Browser prompt() Popups) -->
+  <dialog id="bm-input-modal" class="modal">
+    <div class="modal-box max-w-md rounded-2xl p-6 space-y-4 border border-slate-200 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div class="flex items-center gap-2.5">
+          <span id="bm-input-modal-icon" class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 text-base">
+            <i class="fa-solid fa-link"></i>
+          </span>
+          <div>
+            <h3 id="bm-input-modal-title" class="text-base font-extrabold text-slate-900">Insert URL</h3>
+            <p id="bm-input-modal-subtitle" class="text-[11px] text-slate-500">Enter the details below and click Insert.</p>
+          </div>
+        </div>
+        <button type="button" class="btn btn-xs btn-circle btn-ghost" onclick="resolveBmInputModal(null)">✕</button>
+      </div>
+
+      <div class="space-y-2">
+        <label for="bm-input-modal-field" id="bm-input-modal-label" class="block text-xs font-bold text-slate-700">URL</label>
+        <input id="bm-input-modal-field" type="text" class="input input-bordered input-sm w-full rounded-xl bg-white text-sm focus:border-indigo-500" placeholder="https://..." onkeydown="if(event.key==='Enter'){event.preventDefault();submitBmInputModal();}">
+        <p id="bm-input-modal-error" class="text-xs font-semibold text-rose-600 hidden"></p>
+      </div>
+
+      <div id="bm-input-modal-preview-wrap" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+        <p class="text-[11px] font-bold text-slate-500 mb-1.5">Live Preview</p>
+        <div id="bm-input-modal-preview" class="rounded-lg overflow-hidden bg-white border border-slate-200 flex items-center justify-center min-h-[110px]"></div>
+      </div>
+
+      <div class="modal-action pt-1">
+        <button type="button" class="btn btn-ghost btn-sm rounded-xl" onclick="resolveBmInputModal(null)">Cancel</button>
+        <button type="button" id="bm-input-modal-confirm" class="btn btn-primary btn-sm rounded-xl text-white px-5" onclick="submitBmInputModal()">Insert</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast-area" class="toast toast-end toast-bottom z-[9999]"></div>
+
+  <script src="scripts/config.js"></script>
+  <script src="scripts/lesson-api.js"></script>
+  <script src="scripts/nav.js"></script>
+  <script src="scripts/topnav.js"></script>
+  <script>
+    const DEFAULT_SEQUENCE = ["WARM_UP", "VOCABULARY", "READING_ACTIVITY", "LISTENING_ACTIVITY", "SPEAKING_PRACTICE", "QUIZ_PRACTICE", "RESOURCES"];
+    const TAB_DISPLAY_LABELS = {
+      WARM_UP: "WARMUP",
+      VOCABULARY: "VOCABULARY",
+      READING_ACTIVITY: "READING ACTIVITY",
+      LISTENING_ACTIVITY: "LISTENING ACTIVITY",
+      SPEAKING_PRACTICE: "SPEAKING PRACTICE",
+      QUIZ_PRACTICE: "QUIZ PRACTICE",
+      RESOURCES: "RESOURCES"
+    };
+
+    let books = [];
+    let currentBook = null;
+    let currentLesson = null;
+    let activeSection = null;
+    let editorSequence = [];
+    let pendingCoverDataUrl = null;
+    let clearCoverFlag = false;
+    let newBookCoverDataUrl = '';
+    let resourceDraftImageDataUrl = null;
+
+    function renderFullBooksSpinnerHtml(message = 'Loading books...') {
+      return `
+        <div class="col-span-full books-loader-wrap">
+          <div class="book-spinner-stage" aria-hidden="true">
+            <div class="book-spine-base">
+              <div class="book-page-left"></div>
+              <div class="book-page-right"></div>
+            </div>
+            <div class="book-flip-sheet"></div>
+            <div class="book-flip-sheet sheet-two"></div>
+            <div class="book-flip-sheet sheet-three"></div>
+          </div>
+          <p class="books-loader-label">${LessonAPI.escapeHtml(message)}</p>
+        </div>`;
+    }
+
+    function getBookCoverSrc(b) {
+      if (!b) return '';
+      const raw = String(
+        b.coverDataUrl ||
+        b.coverSrc ||
+        b.coverUrl ||
+        b.coverImage ||
+        b.cover ||
+        b.image ||
+        b.thumbnail ||
+        ''
+      ).trim();
+      if (!raw) return '';
+      if (/^(data:image\/|https?:\/\/|\.\/|images\/|\/)/i.test(raw)) return raw;
+      if (/^[A-Za-z0-9+/=]{120,}$/.test(raw.replace(/\s+/g, ''))) {
+        return 'data:image/jpeg;base64,' + raw.replace(/\s+/g, '');
+      }
+      return raw;
+    }
+
+    function getBookFallbackImage(b) {
+      const lessons = Array.isArray(b?.lessons) ? b.lessons : [];
+      for (const l of lessons) {
+        const secs = l?.sections || {};
+        for (const k of Object.keys(secs)) {
+          const m = String(secs[k] || '').match(/<img[^>]+src=["']([^"']+)["']/i);
+          if (m && m[1]) return m[1].trim();
+        }
+      }
+      return '';
+    }
+
+    function preloadCoverImage(src, timeoutMs = 4500) {
+      return new Promise(resolve => {
+        if (!src) { resolve(false); return; }
+        const img = new Image();
+        let done = false;
+        const finish = ok => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          resolve(ok);
+        };
+        const timer = setTimeout(() => finish(true), timeoutMs);
+        img.onload = () => finish(true);
+        img.onerror = () => finish(false);
+        img.src = src;
+      });
+    }
+
+    async function hydrateMissingBookCovers() {
+      const missing = books.filter(b => !getBookCoverSrc(b) && !getBookFallbackImage(b) && b.bookKey);
+      if (!missing.length) return;
+      await Promise.all(missing.map(async b => {
+        try {
+          const res = await LessonAPI.getBookData(b.bookKey);
+          if (res && res.status === 'success' && res.book) {
+            Object.assign(b, res.book);
+          }
+        } catch (_) {}
+      }));
+    }
+
+    async function waitForAllCoversReady() {
+      const urls = books
+        .map(b => getBookCoverSrc(b) || getBookFallbackImage(b))
+        .filter(Boolean);
+      if (!urls.length) return;
+      await Promise.all(urls.map(u => preloadCoverImage(u)));
+    }
+
+    function getTabLabel(code) {
+      return TAB_DISPLAY_LABELS[code] || String(code || '').replace(/_/g, ' ').toUpperCase();
+    }
+
+    function normalizeHtml(html) {
+      return (typeof LessonAPI !== 'undefined' && typeof LessonAPI.sanitizeHtml === 'function')
+        ? LessonAPI.sanitizeHtml(html)
+        : String(html || '');
+    }
+
+    function parseBookOverviewData(book) {
+      const rawDesc = String(book?.description || '');
+      let cards = Array.isArray(book?.overviewCards) ? JSON.parse(JSON.stringify(book.overviewCards)) : null;
+      const markerMatch = rawDesc.match(/<!--OVERVIEW_CARDS_JSON:([\s\S]*?)-->/);
+      if ((!cards || !cards.length) && markerMatch && markerMatch[1]) {
+        try {
+          const parsed = JSON.parse(decodeURIComponent(markerMatch[1]));
+          if (Array.isArray(parsed)) cards = parsed;
+        } catch (_) {}
+      }
+      return {
+        cleanDescription: rawDesc.replace(/<!--OVERVIEW_CARDS_JSON:[\s\S]*?-->/g, '').trim(),
+        cards: Array.isArray(cards) ? cards : []
+      };
+    }
+
+    function extractYoutubeIdFromText(input) {
+      const raw = String(input || '').trim();
+      if (!raw) return '';
+      if (/^[A-Za-z0-9_-]{11}$/.test(raw)) return raw;
+      const match = raw.match(/(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[?&#/\s]|$)/i);
+      return match ? match[1] : '';
+    }
+
+    function buildYoutubeIframeHtml(videoId) {
+      const cleanId = extractYoutubeIdFromText(videoId);
+      if (!cleanId) return '';
+      return `<div class="yt-embed-frame-wrap"><iframe src="https://www.youtube-nocookie.com/embed/${cleanId}" title="YouTube video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>`;
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      const role = String(localStorage.getItem('userRole') || localStorage.getItem('role') || '').trim().toLowerCase();
+      if (!(role === '3' || role === 'admin')) {
+        window.location.replace('user-dashboard.html');
+        return;
+      }
+      document.getElementById('books-cover-grid').innerHTML = renderFullBooksSpinnerHtml('Loading books...');
+      try { LessonAPI.apiUrl(); } catch (error) {
+        document.getElementById('api-warning').classList.remove('hidden');
+        showToast(error.message, 'error');
+      }
+      await refreshBooks();
+
+    // Prevent accidental Escape key dismissal on editing modals (require explicit close/cancel button)
+    ['content-editor-modal', 'tools-modal', 'create-book-modal'].forEach(id => {
+      const dlg = document.getElementById(id);
+      if (dlg) {
+        dlg.addEventListener('cancel', e => e.preventDefault());
+      }
+    });
+    });
+
+    function showBooksOverview() {
+      document.getElementById('books-grid-view')?.classList.remove('hidden');
+      document.getElementById('lesson-editor-view')?.classList.add('hidden');
+      document.getElementById('back-to-books-btn')?.classList.add('hidden');
+      document.getElementById('topbar-tools-btn')?.classList.add('hidden');
+      document.getElementById('topbar-preview-btn')?.classList.add('hidden');
+      document.getElementById('topbar-lesson-title').textContent = 'Book Manager';
+      renderBooksCoverGrid();
+    }
+
+    function showLessonEditorView() {
+      document.getElementById('books-grid-view')?.classList.add('hidden');
+      document.getElementById('lesson-editor-view')?.classList.remove('hidden');
+      document.getElementById('back-to-books-btn')?.classList.remove('hidden');
+      document.getElementById('topbar-tools-btn')?.classList.remove('hidden');
+      document.getElementById('topbar-preview-btn')?.classList.remove('hidden');
+    }
+
+    function renderBooksCoverGrid() {
+      const grid = document.getElementById('books-cover-grid');
+      if (!grid) return;
+
+      if (!books.length) {
+        grid.innerHTML = `<div class="col-span-full p-10 text-center text-sm text-slate-400 bg-white rounded-2xl border border-dashed border-slate-300">No books found yet. Click <strong>+ New Book</strong> to create one.</div>`;
+        return;
+      }
+
+      grid.innerHTML = books.map(b => {
+        const cover = getBookCoverSrc(b) || getBookFallbackImage(b);
+        const { cleanDescription } = parseBookOverviewData(b);
+        const safeKey = LessonAPI.escapeHtml(b.bookKey);
+        return `
+          <article class="book-cover-card">
+            <div class="book-cover-thumb">
+              ${cover
+                ? `<img src="${LessonAPI.escapeHtml(cover)}" alt="${LessonAPI.escapeHtml(b.title || 'Book cover')}" onerror="this.onerror=null;this.parentElement.innerHTML='<div class=\'text-slate-400 text-xs font-bold\'>No Cover Image</div>';">`
+                : `<div class="text-slate-400 text-xs font-bold">No Cover Image</div>`
+              }
+            </div>
+            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+              <div>
+                ${b.category ? `<span class="badge badge-ghost badge-xs font-bold mb-1">${LessonAPI.escapeHtml(b.category)}</span>` : ''}
+                <h3 class="font-extrabold text-sm text-slate-900">${LessonAPI.escapeHtml(b.title || 'Untitled Book')}</h3>
+                ${cleanDescription ? `<p class="text-xs text-slate-500 mt-1 line-clamp-2">${LessonAPI.escapeHtml(cleanDescription)}</p>` : ''}
+              </div>
+              <div class="flex items-center justify-center gap-2 pt-2 border-t border-slate-100">
+                <button type="button" class="ref-edit-pill" onclick="editBookFromCover('${safeKey}', this)">Edit</button>
+                <button type="button" class="ref-delete-pill" onclick="deleteBookFromCover('${safeKey}')">Delete</button>
+              </div>
+            </div>
+          </article>`;
+      }).join('');
+    }
+
+    async function editBookFromCover(bookKey, btnEl) {
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = 'Editing...';
+      }
+      const targetBook = books.find(b => b.bookKey === bookKey);
+      document.getElementById('topbar-lesson-title').textContent = `Editing ${targetBook?.title || 'Book'}...`;
+      document.getElementById('section-tabs-bar').innerHTML = '';
+      document.getElementById('tab-table-body').innerHTML = renderFullBooksSpinnerHtml(`Editing ${targetBook?.title || 'book'}... Loading lessons`);
+      document.getElementById('showing-counter').innerHTML = `Showing <strong>0</strong> to <strong>0</strong> of <strong>0</strong> results`;
+      showLessonEditorView();
+      await selectBook(bookKey);
+    }
+
+    async function deleteBookFromCover(bookKey) {
+      const target = books.find(b => b.bookKey === bookKey);
+      if (!target || !confirm(`Delete "${target.title}" and all its lessons?`)) return;
+      try {
+        await LessonAPI.deleteBook(bookKey);
+        if (currentBook?.bookKey === bookKey) {
+          currentBook = null;
+          currentLesson = null;
+        }
+        await refreshBooks();
+        showToast('Book deleted.', 'success');
+      } catch (error) {
+        showToast(error.message, 'error');
+      }
+    }
+
+    async function refreshBooks() {
+      document.getElementById('books-cover-grid').innerHTML = renderFullBooksSpinnerHtml('Loading books...');
+      try {
+        const result = await LessonAPI.listBooks();
+        if (!result || result.status !== 'success') throw new Error(result?.message || 'Unable to load books.');
+        books = Array.isArray(result.books) ? result.books : [];
+        await hydrateMissingBookCovers();
+        await waitForAllCoversReady();
+        populateQuickSelectors();
+        showBooksOverview();
+      } catch (error) {
+        document.getElementById('books-cover-grid').innerHTML = `<div class="col-span-full p-10 text-center text-sm text-rose-500">${LessonAPI.escapeHtml(error.message)}</div>`;
+      }
+    }
+
+    function populateQuickSelectors() {
+      const bookSel = document.getElementById('quick-book-select');
+      bookSel.innerHTML = books.length
+        ? books.map(b => `<option value="${LessonAPI.escapeHtml(b.bookKey)}">${LessonAPI.escapeHtml(b.title)}</option>`).join('')
+        : '<option value="">No books yet</option>';
+      if (currentBook) bookSel.value = currentBook.bookKey;
+
+      const lessonSel = document.getElementById('quick-lesson-select');
+      const lessons = currentBook?.lessons || [];
+      lessonSel.innerHTML = lessons.length
+        ? lessons.map((l, i) => `<option value="${LessonAPI.escapeHtml(l.id)}">${i + 1}. ${LessonAPI.escapeHtml(l.title)}</option>`).join('')
+        : '<option value="">No lessons yet</option>';
+      if (currentLesson) lessonSel.value = currentLesson.id;
+    }
+
+    async function selectBook(bookKey) {
+      if (!bookKey) return;
+      try {
+        const result = await LessonAPI.getBookData(bookKey);
+        if (!result || result.status !== 'success') throw new Error(result?.message || 'Book could not be opened.');
+        currentBook = result.book;
+        lessonOrderDirty = false;
+        const idxInBooks = books.findIndex(item => item.bookKey === currentBook.bookKey);
+        if (idxInBooks >= 0) {
+          books[idxInBooks] = { ...books[idxInBooks], ...currentBook };
+        }
+        pendingCoverDataUrl = null;
+        clearCoverFlag = false;
+        renderBookDetails();
+
+        const lessons = currentBook.lessons || [];
+        if (lessons.length > 0) {
+          selectLesson(lessons[0].id);
+        } else {
+          currentLesson = null;
+          activeSection = null;
+          editorSequence = [...DEFAULT_SEQUENCE];
+          document.getElementById('topbar-lesson-title').textContent = `Editing ${currentBook.title || 'Untitled'}`;
+          renderTabsStrip();
+          renderEmptyTableState(`No lessons in "${currentBook.title}". Click Tools -> Lesson Topics -> Add Lesson Topic.`);
+        }
+        populateQuickSelectors();
+        renderToolsLessonsList();
+      } catch (error) {
+        showToast(error.message, 'error');
+      }
+    }
+
+    function selectLesson(lessonId) {
+      if (!currentBook) return;
+      const lesson = (currentBook.lessons || []).find(item => item.id === lessonId);
+      if (!lesson) return;
+      currentLesson = JSON.parse(JSON.stringify(lesson));
+      currentLesson.resources = Array.isArray(currentLesson.resources) ? currentLesson.resources : [];
+      editorSequence = Array.isArray(currentLesson.sequence) && currentLesson.sequence.length ? [...currentLesson.sequence] : [...DEFAULT_SEQUENCE];
+      if (!activeSection || !editorSequence.includes(activeSection)) activeSection = editorSequence[0] || null;
+
+      document.getElementById('topbar-lesson-title').textContent = `Editing ${currentLesson.title || 'Untitled Lesson'}`;
+      populateQuickSelectors();
+      renderTabsStrip();
+      renderActiveTabTable();
+      renderSequenceControls();
+      renderToolsLessonsList();
+    }
+
+    function switchSection(sectionCode) {
+      activeSection = sectionCode;
+      renderTabsStrip();
+      renderActiveTabTable();
+      renderSequenceControls();
+    }
+
+    let draggedSequenceIndex = null;
+
+    function normalizeSectionCode(rawName) {
+      return String(rawName || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+    }
+
+    async function addSequenceTab() {
+      if (!currentLesson) return;
+      const missingDefaults = DEFAULT_SEQUENCE.filter(code => !editorSequence.includes(code));
+      const suggestion = missingDefaults[0] || 'GRAMMAR_PRACTICE';
+      const input = await openBmInputModal({
+        title: 'Add Sequence Tab',
+        subtitle: 'Create a custom tab section for this lesson.',
+        label: 'Tab Name',
+        placeholder: 'e.g., GRAMMAR PRACTICE, REVIEW, HOMEWORK',
+        defaultValue: getTabLabel(suggestion),
+        iconHtml: '<i class="fa-solid fa-folder-plus text-indigo-600"></i>',
+        confirmText: 'Add Tab',
+        validate: val => !normalizeSectionCode(val) ? 'Please enter a valid tab name.' : ''
+      });
+      if (!input) return;
+
+      const code = normalizeSectionCode(input);
+      if (!code) {
+        showToast('Invalid tab name.', 'error');
+        return;
+      }
+      if (editorSequence.includes(code)) {
+        activeSection = code;
+        renderTabsStrip();
+        renderSequenceControls();
+        renderActiveTabTable();
+        showToast('That sequence tab already exists.', 'error');
+        return;
+      }
+
+      if (!TAB_DISPLAY_LABELS[code]) {
+        TAB_DISPLAY_LABELS[code] = input.trim().toUpperCase();
+      }
+      editorSequence.push(code);
+      currentLesson.sequence = [...editorSequence];
+      currentLesson.sections = currentLesson.sections || {};
+      if (!(code in currentLesson.sections)) currentLesson.sections[code] = '';
+      activeSection = code;
+
+      renderTabsStrip();
+      renderSequenceControls();
+      renderActiveTabTable();
+      await persistLessonObject(false);
+    }
+
+    async function deleteSequenceTab(code) {
+      if (!currentLesson || !code) return;
+      if (editorSequence.length <= 1) {
+        showToast('At least one sequence tab must remain.', 'error');
+        return;
+      }
+      if (!confirm(`Remove sequence tab "${getTabLabel(code)}" from this lesson?`)) return;
+
+      editorSequence = editorSequence.filter(item => item !== code);
+      currentLesson.sequence = [...editorSequence];
+      if (activeSection === code) {
+        activeSection = editorSequence[0] || null;
+      }
+
+      renderTabsStrip();
+      renderSequenceControls();
+      renderActiveTabTable();
+      await persistLessonObject(false);
+    }
+
+    function onSequenceDragStart(e, idx) {
+      draggedSequenceIndex = idx;
+      e.dataTransfer.effectAllowed = 'move';
+      e.currentTarget.classList.add('opacity-50');
+    }
+
+    function onSequenceDragOver(e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+    }
+
+    async function onSequenceDrop(e, targetIdx) {
+      e.preventDefault();
+      if (draggedSequenceIndex === null || draggedSequenceIndex === targetIdx) return;
+      const [moved] = editorSequence.splice(draggedSequenceIndex, 1);
+      editorSequence.splice(targetIdx, 0, moved);
+      draggedSequenceIndex = null;
+      currentLesson.sequence = [...editorSequence];
+
+      renderTabsStrip();
+      renderSequenceControls();
+      renderActiveTabTable();
+      await persistLessonObject(false);
+    }
+
+    function onSequenceDragEnd(e) {
+      e.currentTarget?.classList.remove('opacity-50');
+      draggedSequenceIndex = null;
+    }
+
+    function renderTabsStrip() {
+      const strip = document.getElementById('section-tabs-bar');
+      if (!currentLesson || !editorSequence.length) { strip.innerHTML = ''; return; }
+      strip.innerHTML = editorSequence.map((code, idx) => `
+        <div
+          class="ref-folder-tab ${code === activeSection ? 'active' : ''}"
+          draggable="true"
+          ondragstart="onSequenceDragStart(event, ${idx})"
+          ondragover="onSequenceDragOver(event)"
+          ondrop="onSequenceDrop(event, ${idx})"
+          ondragend="onSequenceDragEnd(event)"
+          onclick="switchSection('${code}')"
+        >
+          <span class="text-slate-400 text-[11px]"><i class="fa-solid fa-grip-vertical"></i></span>
+          <span>${LessonAPI.escapeHtml(getTabLabel(code))}</span>
+          ${editorSequence.length > 1
+            ? `<button type="button" class="ml-1 text-slate-400 hover:text-rose-600 text-[11px]" title="Delete tab" onclick="event.stopPropagation(); deleteSequenceTab('${code}')">✕</button>`
+            : ''}
+        </div>`).join('') + `
+        <button type="button" class="ref-tab-add-btn" title="Add sequence tab" onclick="addSequenceTab()"><i class="fa-solid fa-plus"></i></button>
+        <button type="button" class="ref-tab-add-btn" title="Manage sequence tabs" onclick="openToolsModal('sections')"><i class="fa-solid fa-sliders"></i></button>`;
+    }
+
+    function renderActiveTabTable() {
+      const tbody = document.getElementById('tab-table-body');
+      const counter = document.getElementById('showing-counter');
+      const pagControls = document.getElementById('pagination-controls');
+      if (!currentLesson || !activeSection) { renderEmptyTableState("Select or create a lesson topic to begin."); return; }
+
+      const lessonIdx = (currentBook?.lessons || []).findIndex(l => l.id === currentLesson.id);
+      const lessonNumber = lessonIdx >= 0 ? lessonIdx + 1 : 1;
+      const rawStoredHtml = String(currentLesson?.sections?.[activeSection] || '');
+      const quizParts = activeSection === 'QUIZ_PRACTICE' ? extractQuizPartsFromHtml(rawStoredHtml) : [];
+      const rawSectionHtml = normalizeHtml(rawStoredHtml.replace(/<!--QUIZ_PARTS_JSON:[\s\S]*?-->/g, ''));
+      const sectionResources = (currentLesson.resources || []).filter(r => !r.section || r.section === activeSection || activeSection === 'RESOURCES');
+
+      const hasVisibleHtml = Boolean(rawSectionHtml.replace(/<[^>]*>/g, '').trim()) || rawSectionHtml.includes('<img') || rawSectionHtml.includes('<iframe');
+      const hasQuizData = quizParts.length > 0;
+      const hasContent = hasVisibleHtml || hasQuizData || sectionResources.length > 0;
+
+      if (!hasContent) {
+        tbody.innerHTML = `
+          <div class="ref-content-row">
+            <div class="ref-content-cell"><div class="text-center py-8 text-slate-400"><p class="text-sm font-semibold">No content in <strong>${LessonAPI.escapeHtml(getTabLabel(activeSection))}</strong> yet.</p></div></div>
+            <div class="ref-row-action-cell"><button type="button" class="ref-edit-pill" onclick="openEditContentModal()">Edit</button></div>
+            <div class="ref-row-action-cell"><button type="button" class="ref-delete-pill" onclick="clearActiveSectionContent()">Delete</button></div>
+          </div>`;
+        counter.innerHTML = `Showing <strong>0</strong> to <strong>0</strong> of <strong>0</strong> results`;
+      } else {
+        const headerHtml = activeSection === editorSequence[0]
+          ? `<div class="topic-num-title">${lessonNumber}. ${LessonAPI.escapeHtml(currentLesson.title || '')}</div>${currentLesson.summary ? `<div class="lesson-target-line">Lesson Target: &nbsp;${LessonAPI.escapeHtml(currentLesson.summary)}</div>` : ''}`
+          : '';
+        const quizSummaryHtml = hasQuizData
+          ? `<div class="mt-3 rounded-lg border border-indigo-200 bg-indigo-50/50 p-3 space-y-1.5">
+               <div class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">Interactive Quiz Parts (${quizParts.length})</div>
+               <ul class="list-disc pl-5 text-xs text-slate-700 space-y-1">
+                 ${quizParts.map(pt => `<li><strong>${LessonAPI.escapeHtml(pt.title || pt.type)}</strong></li>`).join('')}
+               </ul>
+             </div>`
+          : '';
+        tbody.innerHTML = `
+          <div class="ref-content-row">
+            <div class="ref-content-cell"><div class="ref-lesson-preview-block">${headerHtml}<div>${rawSectionHtml}</div>${quizSummaryHtml}</div></div>
+            <div class="ref-row-action-cell"><button type="button" class="ref-edit-pill" onclick="openEditContentModal()">Edit</button></div>
+            <div class="ref-row-action-cell"><button type="button" class="ref-delete-pill" onclick="clearActiveSectionContent()">Delete</button></div>
+          </div>`;
+        counter.innerHTML = `Showing <strong>1</strong> to <strong>1</strong> of <strong>1</strong> results`;
+      }
+
+      const tabIdx = editorSequence.indexOf(activeSection);
+      pagControls.innerHTML = `
+        <button type="button" class="ref-page-btn" ${tabIdx <= 0 ? 'disabled' : `onclick="switchSection('${editorSequence[tabIdx - 1]}')"`}>Previous</button>
+        <button type="button" class="ref-page-btn active">${tabIdx + 1}</button>
+        <button type="button" class="ref-page-btn" ${tabIdx >= editorSequence.length - 1 ? 'disabled' : `onclick="switchSection('${editorSequence[tabIdx + 1]}')"`}>Next</button>`;
+    }
+
+    function renderEmptyTableState(message) {
+      document.getElementById('tab-table-body').innerHTML = `<div class="p-14 text-center text-sm text-slate-400"><p class="font-medium">${LessonAPI.escapeHtml(message)}</p></div>`;
+      document.getElementById('showing-counter').innerHTML = `Showing <strong>0</strong> to <strong>0</strong> of <strong>0</strong> results`;
+    }
+
+    function openCreateContentModal() {
+      if (!currentBook) { openCreateBook(); return; }
+      if (!currentLesson) { createLesson(); return; }
+      openEditContentModal(true);
+    }
+
+    let editorQuizParts = [];
+
+    function extractQuizPartsFromHtml(html) {
+      const match = String(html || '').match(/<!--QUIZ_PARTS_JSON:([\s\S]*?)-->/);
+      if (match && match[1]) {
+        try {
+          const parsed = JSON.parse(decodeURIComponent(match[1]));
+          if (Array.isArray(parsed)) return parsed;
+        } catch (_) {}
+      }
+      return [];
+    }
+
+    function serializeQuizPartsComment(parts) {
+      if (!Array.isArray(parts) || !parts.length) return '';
+      return `<!--QUIZ_PARTS_JSON:${encodeURIComponent(JSON.stringify(parts))}-->`;
+    }
+
+    function autoScrambleWord(word) {
+      const letters = String(word || '').toUpperCase().replace(/[^A-Z]/g, '').split('');
+      if (letters.length <= 1) return letters;
+      const copy = [...letters];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      if (copy.join('') === letters.join('')) copy.push(copy.shift());
+      return copy;
+    }
+
+    function addQuizPresetPart(type) {
+      const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][editorQuizParts.length] || (editorQuizParts.length + 1);
+      const templates = {
+        mcq: {
+          type: 'mcq',
+          title: `Part ${roman}: Choose the correct answer.`,
+          questions: [{ prompt: 'Sample question?', options: ['Option A', 'Option B', 'Option C', 'Option D'], answerIndex: 0 }]
+        },
+        true_false: {
+          type: 'true_false',
+          title: `Part ${roman}: Read each statement and choose TRUE or FALSE.`,
+          items: [{ statement: 'Sample statement.', answer: true }]
+        },
+        fill_blank: {
+          type: 'fill_blank',
+          title: `Part ${roman}: Fill in the blanks using the Word Bank.`,
+          wordBank: ['sample'],
+          items: [{ prompt: 'This is a _____ sentence.', answer: 'sample' }]
+        },
+        scramble: {
+          type: 'scramble',
+          title: `Part ${roman}: Arrange the scrambled letters to form the correct word.`,
+          items: [{ answer: 'HELLO', hint: 'A common greeting', scrambled: autoScrambleWord('HELLO') }]
+        },
+        matching: {
+          type: 'matching',
+          title: `Part ${roman}: Connect each item on the left to its match on the right.`,
+          choices: ['Match A', 'Match B'],
+          pairs: [
+            { left: 'Item 1', right: 'Match A' },
+            { left: 'Item 2', right: 'Match B' }
+          ]
+        }
+      };
+      if (templates[type]) {
+        editorQuizParts.push(templates[type]);
+        renderQuizBuilderParts();
+      }
+    }
+
+    function removeQuizPart(pIdx) {
+      editorQuizParts.splice(pIdx, 1);
+      renderQuizBuilderParts();
+    }
+
+    function moveQuizPart(pIdx, dir) {
+      const target = pIdx + dir;
+      if (target < 0 || target >= editorQuizParts.length) return;
+      [editorQuizParts[pIdx], editorQuizParts[target]] = [editorQuizParts[target], editorQuizParts[pIdx]];
+      renderQuizBuilderParts();
+    }
+
+    function addQuizSubItem(pIdx) {
+      const part = editorQuizParts[pIdx];
+      if (!part) return;
+      if (part.type === 'mcq') part.questions.push({ prompt: '', options: ['', '', '', ''], answerIndex: 0 });
+      if (part.type === 'true_false') part.items.push({ statement: '', answer: true });
+      if (part.type === 'fill_blank') part.items.push({ prompt: '', answer: '' });
+      if (part.type === 'scramble') part.items.push({ answer: '', hint: '', scrambled: [] });
+      if (part.type === 'matching') {
+        part.pairs.push({ left: '', right: '' });
+        part.choices = part.pairs.map(p => p.right).filter(Boolean);
+      }
+      renderQuizBuilderParts();
+    }
+
+    function removeQuizSubItem(pIdx, idx) {
+      const part = editorQuizParts[pIdx];
+      if (!part) return;
+      if (part.type === 'mcq') part.questions.splice(idx, 1);
+      else if (part.type === 'matching') {
+        part.pairs.splice(idx, 1);
+        part.choices = part.pairs.map(p => p.right).filter(Boolean);
+      } else part.items.splice(idx, 1);
+      renderQuizBuilderParts();
+    }
+
+    function addMcqChoice(pIdx, qIdx) {
+      const q = editorQuizParts[pIdx]?.questions?.[qIdx];
+      if (!q) return;
+      q.options = Array.isArray(q.options) ? q.options : [];
+      const nextLetter = String.fromCharCode(65 + q.options.length);
+      q.options.push(`Option ${nextLetter}`);
+      renderQuizBuilderParts();
+    }
+
+    function removeMcqChoice(pIdx, qIdx, oIdx) {
+      const q = editorQuizParts[pIdx]?.questions?.[qIdx];
+      if (!q || !Array.isArray(q.options)) return;
+      if (q.options.length <= 2) return;
+      q.options.splice(oIdx, 1);
+      const currentAns = Number(q.answerIndex) || 0;
+      if (currentAns === oIdx) {
+        q.answerIndex = 0;
+      } else if (currentAns > oIdx) {
+        q.answerIndex = currentAns - 1;
+      }
+      renderQuizBuilderParts();
+    }
+
+    function renderQuizBuilderParts() {
+      const host = document.getElementById('quiz-builder-parts-list');
+      if (!host) return;
+      if (!editorQuizParts.length) {
+        host.innerHTML = `<div class="rounded-lg border border-dashed border-indigo-200 bg-white p-6 text-center text-xs text-slate-400">No quiz parts added yet. Click one of the preset buttons above to start.</div>`;
+        return;
+      }
+
+      const typeBadges = {
+        mcq: 'Multiple Choice',
+        true_false: 'True / False',
+        fill_blank: 'Fill in the Blank',
+        scramble: 'Scramble Letters',
+        matching: 'Connecting Dots'
+      };
+
+      host.innerHTML = editorQuizParts.map((part, pIdx) => {
+        let bodyHtml = '';
+
+        if (part.type === 'mcq') {
+          bodyHtml = (part.questions || []).map((q, qIdx) => {
+            const opts = Array.isArray(q.options) && q.options.length ? q.options : ['', '', '', ''];
+            q.options = opts;
+            return `
+              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2.5">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-extrabold text-slate-600">${qIdx + 1}.</span>
+                  <input class="input input-bordered input-xs flex-1 bg-white" placeholder="Question prompt..." value="${LessonAPI.escapeHtml(q.prompt)}" oninput="editorQuizParts[${pIdx}].questions[${qIdx}].prompt = this.value">
+                  <button type="button" class="btn btn-xs btn-outline btn-primary" onclick="addMcqChoice(${pIdx}, ${qIdx})">+ Choice</button>
+                  <button type="button" class="btn btn-ghost btn-xs text-error" title="Delete question" onclick="removeQuizSubItem(${pIdx}, ${qIdx})">✕</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pl-5">
+                  ${opts.map((opt, oIdx) => `
+                    <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                      <input type="radio" name="qb-mcq-${pIdx}-${qIdx}" class="radio radio-primary radio-xs" ${Number(q.answerIndex) === oIdx ? 'checked' : ''} onchange="editorQuizParts[${pIdx}].questions[${qIdx}].answerIndex = ${oIdx}">
+                      <input class="text-xs w-full outline-none" placeholder="Option ${oIdx + 1}" value="${LessonAPI.escapeHtml(opt)}" oninput="editorQuizParts[${pIdx}].questions[${qIdx}].options[${oIdx}] = this.value">
+                      ${opts.length > 2 ? `<button type="button" class="btn btn-ghost btn-xs px-1 text-rose-500 hover:text-rose-700" title="Delete choice" onclick="removeMcqChoice(${pIdx}, ${qIdx}, ${oIdx})">🗑</button>` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        if (part.type === 'true_false') {
+          bodyHtml = (part.items || []).map((it, iIdx) => `
+            <div class="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+              <span class="text-xs font-extrabold text-slate-600">${iIdx + 1}.</span>
+              <input class="input input-bordered input-xs flex-1 bg-white" placeholder="Statement..." value="${LessonAPI.escapeHtml(it.statement)}" oninput="editorQuizParts[${pIdx}].items[${iIdx}].statement = this.value">
+              <select class="select select-bordered select-xs bg-white" onchange="editorQuizParts[${pIdx}].items[${iIdx}].answer = (this.value === 'true')">
+                <option value="true" ${it.answer === true ? 'selected' : ''}>TRUE</option>
+                <option value="false" ${it.answer === false ? 'selected' : ''}>FALSE</option>
+              </select>
+              <button type="button" class="btn btn-ghost btn-xs text-error" onclick="removeQuizSubItem(${pIdx}, ${iIdx})">✕</button>
+            </div>
+          `).join('');
+        }
+
+        if (part.type === 'fill_blank') {
+          bodyHtml = `
+            <div class="space-y-1">
+              <label class="text-[11px] font-bold text-slate-600">Word Bank (comma-separated)</label>
+              <input class="input input-bordered input-xs w-full bg-white" placeholder="word1, word2, word3" value="${LessonAPI.escapeHtml((part.wordBank || []).join(', '))}" oninput="editorQuizParts[${pIdx}].wordBank = this.value.split(',').map(s => s.trim()).filter(Boolean)">
+            </div>
+            <div class="space-y-2 pt-1">
+              ${(part.items || []).map((it, iIdx) => `
+                <div class="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                  <span class="text-xs font-extrabold text-slate-600">${iIdx + 1}.</span>
+                  <input class="input input-bordered input-xs flex-1 bg-white" placeholder="Sentence with _____ blank" value="${LessonAPI.escapeHtml(it.prompt)}" oninput="editorQuizParts[${pIdx}].items[${iIdx}].prompt = this.value">
+                  <input class="input input-bordered input-xs w-36 bg-white" placeholder="Correct answer" value="${LessonAPI.escapeHtml(it.answer)}" oninput="editorQuizParts[${pIdx}].items[${iIdx}].answer = this.value">
+                  <button type="button" class="btn btn-ghost btn-xs text-error" onclick="removeQuizSubItem(${pIdx}, ${iIdx})">✕</button>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }
+
+        if (part.type === 'scramble') {
+          bodyHtml = (part.items || []).map((it, iIdx) => `
+            <div class="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+              <span class="text-xs font-extrabold text-slate-600">${iIdx + 1}.</span>
+              <input class="input input-bordered input-xs w-40 bg-white uppercase" placeholder="Target Word" value="${LessonAPI.escapeHtml(it.answer)}" oninput="editorQuizParts[${pIdx}].items[${iIdx}].answer = this.value.toUpperCase(); editorQuizParts[${pIdx}].items[${iIdx}].scrambled = autoScrambleWord(this.value);">
+              <input class="input input-bordered input-xs flex-1 bg-white" placeholder="Optional hint..." value="${LessonAPI.escapeHtml(it.hint || '')}" oninput="editorQuizParts[${pIdx}].items[${iIdx}].hint = this.value">
+              <button type="button" class="btn btn-ghost btn-xs text-error" onclick="removeQuizSubItem(${pIdx}, ${iIdx})">✕</button>
+            </div>
+          `).join('');
+        }
+
+        if (part.type === 'matching') {
+          bodyHtml = (part.pairs || []).map((pr, rIdx) => `
+            <div class="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+              <span class="text-xs font-extrabold text-slate-600">${rIdx + 1}.</span>
+              <input class="input input-bordered input-xs flex-1 bg-white" placeholder="Left item" value="${LessonAPI.escapeHtml(pr.left)}" oninput="editorQuizParts[${pIdx}].pairs[${rIdx}].left = this.value">
+              <span class="text-xs text-slate-400">➔</span>
+              <input class="input input-bordered input-xs flex-1 bg-white" placeholder="Right match" value="${LessonAPI.escapeHtml(pr.right)}" oninput="editorQuizParts[${pIdx}].pairs[${rIdx}].right = this.value; editorQuizParts[${pIdx}].choices = editorQuizParts[${pIdx}].pairs.map(p => p.right).filter(Boolean);">
+              <button type="button" class="btn btn-ghost btn-xs text-error" onclick="removeQuizSubItem(${pIdx}, ${rIdx})">✕</button>
+            </div>
+          `).join('');
+        }
+
+        return `
+          <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-1 min-w-[220px]">
+                <span class="badge badge-sm badge-primary text-white font-bold">${typeBadges[part.type] || part.type}</span>
+                <input class="input input-bordered input-xs flex-1 font-bold" value="${LessonAPI.escapeHtml(part.title)}" oninput="editorQuizParts[${pIdx}].title = this.value">
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" class="btn btn-ghost btn-xs" onclick="moveQuizPart(${pIdx}, -1)" title="Move Up">↑</button>
+                <button type="button" class="btn btn-ghost btn-xs" onclick="moveQuizPart(${pIdx}, 1)" title="Move Down">↓</button>
+                <button type="button" class="btn btn-outline btn-xs" onclick="addQuizSubItem(${pIdx})">+ Add Item</button>
+                <button type="button" class="btn btn-ghost btn-xs text-error" onclick="removeQuizPart(${pIdx})">Delete Part</button>
+              </div>
+            </div>
+            <div class="space-y-2">${bodyHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openEditContentModal(isCreate = false) {
+      if (!currentLesson || !activeSection) return;
+      document.getElementById('modal-section-badge').textContent = getTabLabel(activeSection);
+      document.getElementById('modal-editor-heading').textContent = isCreate ? `Create Content — ${getTabLabel(activeSection)}` : `Edit Content — ${getTabLabel(activeSection)}`;
+      document.getElementById('modal-lesson-title').value = currentLesson.title || '';
+      document.getElementById('modal-lesson-summary').value = currentLesson.summary || '';
+      const rawSectionHtml = currentLesson?.sections?.[activeSection] || '';
+      document.getElementById('section-editor').innerHTML = normalizeHtml(rawSectionHtml.replace(/<!--QUIZ_PARTS_JSON:[\s\S]*?-->/g, ''));
+      document.getElementById('modal-resources-box').classList.toggle('hidden', activeSection !== 'RESOURCES');
+      document.getElementById('btn-listening-dialogue-preset')?.classList.toggle('hidden', activeSection !== 'LISTENING_ACTIVITY');
+      if (activeSection === 'RESOURCES') renderResourceManager();
+
+      const isQuiz = activeSection === 'QUIZ_PRACTICE';
+      document.getElementById('modal-quiz-builder-box').classList.toggle('hidden', !isQuiz);
+      if (isQuiz) {
+        editorQuizParts = extractQuizPartsFromHtml(rawSectionHtml);
+        renderQuizBuilderParts();
+      }
+
+      document.getElementById('content-editor-modal').showModal();
+    }
+
+    function closeContentModal() { document.getElementById('content-editor-modal').close(); }
+
+    async function clearActiveSectionContent() {
+      if (!currentLesson || !activeSection || !confirm(`Clear content in "${getTabLabel(activeSection)}"?`)) return;
+      currentLesson.sections = currentLesson.sections || {};
+      currentLesson.sections[activeSection] = '';
+      if (activeSection === 'RESOURCES') currentLesson.resources = [];
+      await persistLessonObject();
+    }
+
+    function formatEditor(cmd, val) {
+      const ed = document.getElementById('section-editor');
+      ed.focus();
+      document.execCommand(cmd, false, val || null);
+    }
+    
+    function applyEditorFontSize(sizeVal) {
+      const px = parseInt(String(sizeVal || '').trim(), 10);
+      if (!px || px < 8 || px > 96) return;
+      const ed = document.getElementById('section-editor');
+      if (!ed) return;
+      ed.focus();
+
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+        const range = sel.getRangeAt(0);
+        if (ed.contains(range.commonAncestorContainer)) {
+          const span = document.createElement('span');
+          span.style.fontSize = `${px}px`;
+          try {
+            range.surroundContents(span);
+          } catch (_) {
+            const frag = range.extractContents();
+            span.appendChild(frag);
+            range.insertNode(span);
+          }
+          sel.removeAllRanges();
+          const newRange = document.createRange();
+          newRange.selectNodeContents(span);
+          sel.addRange(newRange);
+        }
+      } else {
+        document.execCommand('insertHTML', false, `<span style="font-size: ${px}px;">&nbsp;</span>`);
+      }
+      const selEl = document.getElementById('editor-font-size-select');
+      const customEl = document.getElementById('editor-font-size-custom');
+      if (selEl && Array.from(selEl.options).some(o => o.value === String(px))) selEl.value = String(px);
+      if (customEl) customEl.value = String(px);
+    }
+
+    function formatBlock(tag) { formatEditor('formatBlock', tag); }
+
+    let bmInputResolver = null;
+    let bmInputValidator = null;
+    let bmInputPreviewType = null;
+
+    function openBmInputModal({ title, subtitle, label, placeholder, defaultValue = '', iconHtml = '<i class="fa-solid fa-link"></i>', confirmText = 'Insert', previewType = null, validate = null }) {
+      return new Promise(resolve => {
+        const modal = document.getElementById('bm-input-modal');
+        const titleEl = document.getElementById('bm-input-modal-title');
+        const subEl = document.getElementById('bm-input-modal-subtitle');
+        const labelEl = document.getElementById('bm-input-modal-label');
+        const iconEl = document.getElementById('bm-input-modal-icon');
+        const field = document.getElementById('bm-input-modal-field');
+        const errEl = document.getElementById('bm-input-modal-error');
+        const confirmBtn = document.getElementById('bm-input-modal-confirm');
+        const prevWrap = document.getElementById('bm-input-modal-preview-wrap');
+        const prevBox = document.getElementById('bm-input-modal-preview');
+
+        bmInputResolver = resolve;
+        bmInputValidator = validate;
+        bmInputPreviewType = previewType;
+
+        titleEl.textContent = title || 'Enter Value';
+        subEl.textContent = subtitle || '';
+        subEl.classList.toggle('hidden', !subtitle);
+        labelEl.textContent = label || 'Value';
+        iconEl.innerHTML = iconHtml;
+        confirmBtn.textContent = confirmText;
+        field.placeholder = placeholder || '';
+        field.value = defaultValue || '';
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+        prevWrap.classList.add('hidden');
+        prevBox.innerHTML = '';
+
+        field.oninput = () => {
+          errEl.classList.add('hidden');
+          let val = field.value.trim();
+          if (bmInputPreviewType === 'image' && val) {
+            const formatted = formatGoogleDriveImageLink(val, 'w1000');
+            if (formatted && formatted !== val) {
+              val = formatted;
+              field.value = formatted;
+            }
+          }
+          if (!bmInputPreviewType || !val) {
+            prevWrap.classList.add('hidden');
+            prevBox.innerHTML = '';
+            return;
+          }
+          if (bmInputPreviewType === 'image' && /^https?:\/\//i.test(val)) {
+            prevWrap.classList.remove('hidden');
+            prevBox.innerHTML = `<img src="${LessonAPI.escapeHtml(val)}" alt="Preview" class="max-h-44 w-auto object-contain" onerror="this.parentElement.innerHTML='<span class=\'text-xs text-rose-500 p-3\'>Unable to load image preview</span>'">`;
+          } else if (bmInputPreviewType === 'youtube') {
+            const vid = extractYoutubeIdFromText(val);
+            if (vid) {
+              prevWrap.classList.remove('hidden');
+              prevBox.innerHTML = `<div class="w-full aspect-video"><iframe src="https://www.youtube-nocookie.com/embed/${vid}" class="w-full h-full border-0" allowfullscreen></iframe></div>`;
+            } else {
+              prevWrap.classList.add('hidden');
+              prevBox.innerHTML = '';
+            }
+          }
+        };
+
+        if (defaultValue) field.oninput();
+        modal.showModal();
+        setTimeout(() => { field.focus(); field.select(); }, 40);
+      });
+    }
+
+    function submitBmInputModal() {
+      const field = document.getElementById('bm-input-modal-field');
+      const errEl = document.getElementById('bm-input-modal-error');
+      const val = (field?.value || '').trim();
+      if (typeof bmInputValidator === 'function') {
+        const errMsg = bmInputValidator(val);
+        if (errMsg) {
+          errEl.textContent = errMsg;
+          errEl.classList.remove('hidden');
+          field.focus();
+          return;
+        }
+      }
+      resolveBmInputModal(val);
+    }
+
+    function resolveBmInputModal(value) {
+      const modal = document.getElementById('bm-input-modal');
+      if (modal && modal.open) modal.close();
+      const res = bmInputResolver;
+      bmInputResolver = null;
+      bmInputValidator = null;
+      bmInputPreviewType = null;
+      if (typeof res === 'function') res(value);
+    }
+
+    async function insertGreenHeader() {
+      const label = await openBmInputModal({
+        title: 'Insert Green Section Banner',
+        subtitle: 'Add a highlighted uppercase heading banner inside your lesson.',
+        label: 'Banner Text',
+        placeholder: 'e.g., WARM UP',
+        defaultValue: 'WARM UP',
+        iconHtml: '<i class="fa-solid fa-highlighter text-emerald-600"></i>',
+        confirmText: 'Insert Banner',
+        validate: val => !val ? 'Please enter banner text.' : ''
+      });
+      if (label) formatEditor('insertHTML', `<div class="section-green-bar">${LessonAPI.escapeHtml(label.toUpperCase())}</div><p><br></p>`);
+    }
+
+    async function insertEditorImage() {
+      const url = await openBmInputModal({
+        title: 'Insert Image from URL',
+        subtitle: 'Paste a Google Drive sharing link or direct image URL (HTTPS).',
+        label: 'Image URL',
+        placeholder: 'https://drive.google.com/file/d/.../view?usp=sharing',
+        iconHtml: '<i class="fa-regular fa-image text-indigo-600"></i>',
+        confirmText: 'Insert Image',
+        previewType: 'image',
+        validate: val => !/^https?:\/\//i.test(formatGoogleDriveImageLink(val, 'w1000')) ? 'Please enter a valid image URL starting with http:// or https://' : ''
+      });
+      if (url) {
+        const finalUrl = formatGoogleDriveImageLink(url, 'w1000');
+        formatEditor('insertHTML', `<img src="${LessonAPI.escapeHtml(finalUrl)}" alt="Lesson image">`);
+      }
+    }
+
+    async function insertEditorYoutube() {
+      const url = await openBmInputModal({
+        title: 'Embed YouTube Video',
+        subtitle: 'Paste any YouTube watch, share, or embed link.',
+        label: 'YouTube URL',
+        placeholder: 'https://www.youtube.com/watch?v=...',
+        iconHtml: '<i class="fa-brands fa-youtube text-red-600"></i>',
+        confirmText: 'Embed Video',
+        previewType: 'youtube',
+        validate: val => !extractYoutubeIdFromText(val) ? 'Please enter a valid YouTube video URL.' : ''
+      });
+      const vid = extractYoutubeIdFromText(url);
+      if (vid) formatEditor('insertHTML', `${buildYoutubeIframeHtml(vid)}<p><br></p>`);
+    }
+
+    
+    function formatListeningDialogueHtml(htmlStr) {
+      const container = document.createElement('div');
+      container.innerHTML = String(htmlStr || '');
+
+      // Normalize <br> line breaks inside paragraphs/divs into individual lines so each speaker turn is clean
+      container.querySelectorAll('p, div, li').forEach(block => {
+        if (block.querySelector('p, div, li, iframe, video, img')) return;
+        const rawHtml = block.innerHTML || '';
+        if (/<br\s*\/?>/i.test(rawHtml)) {
+          const parts = rawHtml.split(/<br\s*\/?>/i).map(s => s.trim()).filter(Boolean);
+          if (parts.length > 1) {
+            const frag = document.createDocumentFragment();
+            parts.forEach(part => {
+              const p = document.createElement(block.tagName.toLowerCase() === 'li' ? 'li' : 'p');
+              p.innerHTML = part;
+              frag.appendChild(p);
+            });
+            block.replaceWith(frag);
+          }
+        }
+      });
+
+      const leafBlocks = Array.from(container.querySelectorAll('p, div, li')).filter(
+        el => !el.querySelector('p, div, li, iframe, video, img') && (el.textContent || '').trim()
+      );
+
+      if (leafBlocks.length) {
+        leafBlocks.forEach(el => {
+          const txt = (el.textContent || '').replace(/\u00a0/g, ' ').trim();
+          const m = txt.match(/^([A-Za-z][A-Za-z0-9 .'-]{0,30}?)\s*:\s*(.+)$/);
+          if (m) {
+            const speaker = m[1].trim();
+            const speech = m[2].trim();
+            el.innerHTML = `<span class="dialogue-speaker-big">${LessonAPI.escapeHtml(speaker)}:</span> ${LessonAPI.escapeHtml(speech)}`;
+          }
+        });
+        return normalizeHtml(container.innerHTML);
+      }
+
+      const plainLines = (container.textContent || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (!plainLines.length) return normalizeHtml(container.innerHTML);
+      return plainLines.map(line => {
+        const m = line.match(/^([A-Za-z][A-Za-z0-9 .'-]{0,30}?)\s*:\s*(.+)$/);
+        if (m) {
+          return `<p><span class="dialogue-speaker-big">${LessonAPI.escapeHtml(m[1].trim())}:</span> ${LessonAPI.escapeHtml(m[2].trim())}</p>`;
+        }
+        return `<p>${LessonAPI.escapeHtml(line)}</p>`;
+      }).join('');
+    }
+
+    function applyListeningDialoguePreset() {
+      const ed = document.getElementById('section-editor');
+      if (!ed) return;
+      ed.innerHTML = formatListeningDialogueHtml(ed.innerHTML);
+      showToast('Character names formatted big, bold, and with a colon (:).', 'success');
+    }
+
+    async function saveCurrentLesson() {
+      if (!currentBook || !currentLesson) return;
+      currentLesson.sections = currentLesson.sections || {};
+      const modal = document.getElementById('content-editor-modal');
+      if (modal && modal.open) {
+        if (activeSection) {
+          let html = normalizeHtml(normalizeGoogleDriveImgsInHtml(document.getElementById('section-editor').innerHTML, 'w1000'));
+          if (activeSection === 'QUIZ_PRACTICE') {
+            html = html.replace(/<!--QUIZ_PARTS_JSON:[\s\S]*?-->/g, '') + serializeQuizPartsComment(editorQuizParts);
+          }
+          currentLesson.sections[activeSection] = (activeSection === 'LISTENING_ACTIVITY') ? formatListeningDialogueHtml(html) : html;
+        }
+        currentLesson.title = document.getElementById('modal-lesson-title').value.trim() || currentLesson.title;
+        currentLesson.summary = document.getElementById('modal-lesson-summary').value.trim();
+      }
+      currentLesson.sequence = [...editorSequence];
+      await persistLessonObject(true);
+    }
+
+    async function persistLessonObject(closeModalAfter = false) {
+      const btn = document.getElementById('btn-save-modal-lesson');
+      setBusy(btn, true, 'Saving...');
+      try {
+        await LessonAPI.saveLesson(currentBook.bookKey, currentLesson);
+        const refreshed = await LessonAPI.getBookData(currentBook.bookKey);
+        currentBook = refreshed.book;
+        const saved = (currentBook.lessons || []).find(l => l.id === currentLesson.id) || currentLesson;
+        currentLesson = JSON.parse(JSON.stringify(saved));
+        if (closeModalAfter) closeContentModal();
+        populateQuickSelectors();
+        renderTabsStrip();
+        renderActiveTabTable();
+        renderToolsLessonsList();
+        showToast('Saved successfully.', 'success');
+      } catch (error) {
+        showToast(error.message, 'error');
+      } finally {
+        setBusy(btn, false, 'Save Changes');
+      }
+    }
+
+    function openToolsModal(subtab = 'books') {
+      switchToolSubtab(subtab);
+      renderBookDetails();
+      renderToolsLessonsList();
+      renderSequenceControls();
+      document.getElementById('tools-modal').showModal();
+    }
+    function closeToolsModal() { document.getElementById('tools-modal').close(); }
+    function switchToolSubtab(name) {
+      ['books', 'topics', 'sections'].forEach(t => {
+        document.getElementById(`tool-tab-btn-${t}`)?.classList.toggle('tab-active', t === name);
+        document.getElementById(`tool-panel-${t}`)?.classList.toggle('hidden', t !== name);
+      });
+    }
+
+    function renderBookDetails() {
+      if (!currentBook) return;
+      const { cleanDescription } = parseBookOverviewData(currentBook);
+      document.getElementById('book-title').value = currentBook.title || '';
+      document.getElementById('book-category').value = currentBook.category || '';
+      document.getElementById('book-description').value = cleanDescription;
+      const cover = getBookCoverSrc(currentBook);
+      document.getElementById('book-cover-url').value = /^https?:\/\//i.test(cover) ? cover : '';
+      setCoverPreview(cover, 'edit');
+    }
+
+    function setCoverPreview(src, target = 'edit') {
+      const img = document.getElementById(target === 'create' ? 'new-cover-preview' : 'cover-preview');
+      const ph = document.getElementById(target === 'create' ? 'new-cover-placeholder' : 'cover-placeholder');
+      if (!img || !ph) return;
+      if (src) { img.src = src; img.classList.remove('hidden'); ph.classList.add('hidden'); }
+      else { img.src = ''; img.classList.add('hidden'); ph.classList.remove('hidden'); }
+    }
+
+    function formatGoogleDriveImageLink(rawUrl, size = 'w1000') {
+      const str = String(rawUrl || '').trim();
+      if (!str) return '';
+      const patterns = [
+        /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{15,})/i,
+        /drive\.google\.com\/open\?[^#]*[?&]id=([a-zA-Z0-9_-]{15,})/i,
+        /drive\.google\.com\/uc\?[^#]*[?&]id=([a-zA-Z0-9_-]{15,})/i,
+        /drive\.google\.com\/thumbnail\?[^#]*[?&]id=([a-zA-Z0-9_-]{15,})/i,
+        /docs\.google\.com\/file\/d\/([a-zA-Z0-9_-]{15,})/i,
+        /lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]{15,})/i
+      ];
+      for (const pat of patterns) {
+        const m = str.match(pat);
+        if (m && m[1]) {
+          return `https://drive.google.com/thumbnail?id=${m[1]}&sz=${encodeURIComponent(size || 'w1000')}`;
+        }
+      }
+      return str;
+    }
+
+    function normalizeGoogleDriveImgsInHtml(htmlStr, size = 'w1000') {
+      const raw = String(htmlStr || '');
+      if (!raw || (!raw.includes('drive.google.com') && !raw.includes('docs.google.com') && !raw.includes('googleusercontent.com'))) {
+        return raw;
+      }
+      return raw.replace(/(<img\b[^>]*\bsrc=["'])([^"']+)(["'][^>]*>)/gi, (_full, pre, srcVal, post) => {
+        const formatted = formatGoogleDriveImageLink(srcVal, size);
+        return `${pre}${formatted}${post}`;
+      });
+    }
+
+    function handleCoverUrlInput(rawUrl, target) {
+      const raw = String(rawUrl || '').trim();
+      const val = formatGoogleDriveImageLink(raw, 'w1000');
+      const inputId = target === 'create' ? 'new-book-cover-url' : 'book-cover-url';
+      const inputEl = document.getElementById(inputId);
+      if (inputEl && val && val !== raw) {
+        inputEl.value = val;
+      }
+      if (target === 'create') { newBookCoverDataUrl = val; setCoverPreview(val, 'create'); }
+      else { pendingCoverDataUrl = val; clearCoverFlag = false; setCoverPreview(val, 'edit'); }
+    }
+
+    async function handleCoverUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      pendingCoverDataUrl = await compressImage(file);
+      clearCoverFlag = false;
+      setCoverPreview(pendingCoverDataUrl, 'edit');
+    }
+
+    async function handleNewCoverUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      newBookCoverDataUrl = await compressImage(file);
+      setCoverPreview(newBookCoverDataUrl, 'create');
+    }
+
+    async function handleCoverPaste(e, target) {
+      const items = e.clipboardData?.items || [];
+      for (const item of items) {
+        if (item.type?.startsWith('image/')) {
+          e.preventDefault();
+          const dataUrl = await compressImage(item.getAsFile());
+          if (target === 'create') { newBookCoverDataUrl = dataUrl; setCoverPreview(dataUrl, 'create'); }
+          else { pendingCoverDataUrl = dataUrl; clearCoverFlag = false; setCoverPreview(dataUrl, 'edit'); }
+          return;
+        }
+      }
+    }
+
+    let draggedLessonIndex = null;
+    let lessonOrderDirty = false;
+
+    function renderToolsLessonsList() {
+      const holder = document.getElementById('tools-lessons-list');
+      const saveOrderBtn = document.getElementById('btn-save-topic-order');
+      if (saveOrderBtn) saveOrderBtn.classList.toggle('hidden', !lessonOrderDirty);
+
+      const lessons = currentBook?.lessons || [];
+      holder.innerHTML = lessons.length ? lessons.map((l, idx) => `
+        <div
+          class="topic-order-row flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-white cursor-grab active:cursor-grabbing transition-all"
+          draggable="true"
+          data-topic-idx="${idx}"
+          ondragstart="onTopicDragStart(event, ${idx})"
+          ondragover="onTopicDragOver(event)"
+          ondragleave="onTopicDragLeave(event)"
+          ondrop="onTopicDrop(event, ${idx})"
+          ondragend="onTopicDragEnd(event)"
+        >
+          <div class="flex items-center gap-2 min-w-0 flex-1">
+            <span class="text-slate-400 hover:text-slate-600 px-1" title="Drag to reorder">
+              <i class="fa-solid fa-grip-vertical"></i>
+            </span>
+            <span class="text-xs font-bold truncate">${idx + 1}. ${LessonAPI.escapeHtml(l.title)}</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" class="btn btn-ghost btn-xs px-1.5" title="Move Up" ${idx === 0 ? 'disabled' : ''} onclick="moveLessonTopic(${idx}, -1)">
+              <i class="fa-solid fa-chevron-up"></i>
+            </button>
+            <button type="button" class="btn btn-ghost btn-xs px-1.5" title="Move Down" ${idx === lessons.length - 1 ? 'disabled' : ''} onclick="moveLessonTopic(${idx}, 1)">
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+            <button type="button" class="btn btn-xs btn-outline" onclick="selectLesson('${LessonAPI.escapeHtml(l.id)}'); closeToolsModal();">Open</button>
+            <button type="button" class="btn btn-xs btn-ghost text-error" onclick="deleteLessonById('${LessonAPI.escapeHtml(l.id)}')">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </div>
+        </div>`).join('') : '<p class="text-xs text-slate-400">No lesson topics yet.</p>';
+    }
+
+    function applyReorderedLessonsLocally() {
+      lessonOrderDirty = true;
+      renderToolsLessonsList();
+      populateQuickSelectors();
+      renderActiveTabTable();
+    }
+
+    function moveLessonTopic(index, dir) {
+      const lessons = currentBook?.lessons;
+      if (!Array.isArray(lessons)) return;
+      const target = index + dir;
+      if (target < 0 || target >= lessons.length) return;
+      [lessons[index], lessons[target]] = [lessons[target], lessons[index]];
+      applyReorderedLessonsLocally();
+    }
+
+    function onTopicDragStart(e, idx) {
+      draggedLessonIndex = idx;
+      e.dataTransfer.effectAllowed = 'move';
+      e.currentTarget.classList.add('opacity-50', 'border-indigo-400');
+    }
+
+    function onTopicDragOver(e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      e.currentTarget.classList.add('border-indigo-500', 'bg-indigo-50/40');
+    }
+
+    function onTopicDragLeave(e) {
+      e.currentTarget.classList.remove('border-indigo-500', 'bg-indigo-50/40');
+    }
+
+    function onTopicDrop(e, targetIdx) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('border-indigo-500', 'bg-indigo-50/40');
+      const lessons = currentBook?.lessons;
+      if (!Array.isArray(lessons) || draggedLessonIndex === null || draggedLessonIndex === targetIdx) return;
+      const [moved] = lessons.splice(draggedLessonIndex, 1);
+      lessons.splice(targetIdx, 0, moved);
+      draggedLessonIndex = null;
+      applyReorderedLessonsLocally();
+    }
+
+    function onTopicDragEnd(e) {
+      e.currentTarget.classList.remove('opacity-50', 'border-indigo-400', 'border-indigo-500', 'bg-indigo-50/40');
+      draggedLessonIndex = null;
+    }
+
+    async function saveLessonTopicsOrder() {
+      if (!currentBook || !Array.isArray(currentBook.lessons)) return;
+      const btn = document.getElementById('btn-save-topic-order');
+      setBusy(btn, true, 'Saving...');
+      try {
+        const lessonIds = currentBook.lessons.map(l => l.id);
+        const res = await LessonAPI.reorderLessons(currentBook.bookKey, lessonIds);
+        if (!res || res.status !== 'success') {
+          throw new Error(res?.message || 'Could not save topic order.');
+        }
+        lessonOrderDirty = false;
+        const idxInBooks = books.findIndex(b => b.bookKey === currentBook.bookKey);
+        if (idxInBooks >= 0) books[idxInBooks].lessons = [...currentBook.lessons];
+        renderToolsLessonsList();
+        populateQuickSelectors();
+        renderActiveTabTable();
+        showToast('Lesson topic order saved.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        setBusy(btn, false, 'Save Topic Order');
+      }
+    }
+
+    function createLesson() {
+      if (!currentBook) return;
+      const num = (currentBook.lessons?.length || 0) + 1;
+      currentLesson = {
+        id: 'lesson-' + Date.now().toString(36),
+        title: `New Lesson ${num}`,
+        summary: '',
+        sequence: [...DEFAULT_SEQUENCE],
+        sections: Object.fromEntries(DEFAULT_SEQUENCE.map(k => [k, ''])),
+        resources: []
+      };
+      editorSequence = [...DEFAULT_SEQUENCE];
+      activeSection = editorSequence[0];
+      closeToolsModal();
+      openEditContentModal(true);
+    }
+
+    async function deleteLessonById(lessonId) {
+      if (!currentBook || !confirm('Delete this lesson?')) return;
+      await LessonAPI.deleteLesson(currentBook.bookKey, lessonId);
+      await selectBook(currentBook.bookKey);
+      showToast('Lesson deleted.', 'success');
+    }
+
+    function renderSequenceControls() {
+      const holder = document.getElementById('sequence-list');
+      if (!holder) return;
+      holder.innerHTML = `
+        <div class="flex justify-end mb-2">
+          <button type="button" class="btn btn-outline btn-xs" onclick="addSequenceTab()">
+            <i class="fa-solid fa-plus"></i> Add Sequence Tab
+          </button>
+        </div>
+      ` + editorSequence.map((part, i) => `
+        <div
+          class="draggable-seq-row ${activeSection === part ? 'active' : ''}"
+          draggable="true"
+          ondragstart="onSequenceDragStart(event, ${i})"
+          ondragover="onSequenceDragOver(event)"
+          ondrop="onSequenceDrop(event, ${i})"
+          ondragend="onSequenceDragEnd(event)"
+        >
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400"><i class="fa-solid fa-grip-vertical"></i></span>
+            <span class="text-xs font-bold">${i + 1}. ${LessonAPI.escapeHtml(getTabLabel(part))}</span>
+          </div>
+          <div class="flex gap-1">
+            <button type="button" class="btn btn-ghost btn-xs" ${i === 0 ? 'disabled' : ''} onclick="moveSection(${i},-1)"><i class="fa-solid fa-chevron-up"></i></button>
+            <button type="button" class="btn btn-ghost btn-xs" ${i === editorSequence.length - 1 ? 'disabled' : ''} onclick="moveSection(${i},1)"><i class="fa-solid fa-chevron-down"></i></button>
+            <button type="button" class="btn btn-ghost btn-xs text-error" ${editorSequence.length <= 1 ? 'disabled' : ''} onclick="deleteSequenceTab('${part}')"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>`).join('');
+    }
+
+    function moveSection(index, dir) {
+      const target = index + dir;
+      if (target < 0 || target >= editorSequence.length) return;
+      [editorSequence[index], editorSequence[target]] = [editorSequence[target], editorSequence[index]];
+      renderSequenceControls();
+      renderTabsStrip();
+      renderActiveTabTable();
+    }
+
+    function previewCurrentLesson() {
+      if (!currentBook) return;
+      window.open(`book-view.html?bookKey=${encodeURIComponent(currentBook.bookKey)}&preview=1`, '_blank', 'noopener');
+    }
+
+    function openCreateBook() {
+      document.getElementById('create-book-form').reset();
+      newBookCoverDataUrl = '';
+      setCoverPreview('', 'create');
+      document.getElementById('create-book-modal').showModal();
+    }
+    function closeCreateBook() { document.getElementById('create-book-modal').close(); }
+
+    async function submitCreateBook(e) {
+      e.preventDefault();
+      const title = document.getElementById('new-book-title').value.trim();
+      const btn = document.getElementById('create-book-submit');
+      setBusy(btn, true, 'Creating...');
+      try {
+        const finalCover = newBookCoverDataUrl || document.getElementById('new-book-cover-url').value.trim();
+        await LessonAPI.createBook({
+          title,
+          category: document.getElementById('new-book-category').value.trim(),
+          description: document.getElementById('new-book-description').value.trim(),
+          coverDataUrl: finalCover
+        });
+        closeCreateBook();
+        await refreshBooks();
+        showToast('Book created.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        setBusy(btn, false, 'Create book');
+      }
+    }
+
+    async function saveBookDetails() {
+      if (!currentBook) return;
+      const btn = document.getElementById('btn-save-book-tools');
+      setBusy(btn, true, 'Saving...');
+      try {
+        const payload = {
+          bookKey: currentBook.bookKey,
+          title: document.getElementById('book-title').value.trim(),
+          category: document.getElementById('book-category').value.trim(),
+          description: document.getElementById('book-description').value.trim()
+        };
+        if (pendingCoverDataUrl !== null) payload.coverDataUrl = pendingCoverDataUrl;
+        if (clearCoverFlag) payload.clearCover = true;
+        await LessonAPI.saveBook(payload);
+        await refreshBooks();
+        showToast('Book details saved.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        setBusy(btn, false, 'Save Book Details');
+      }
+    }
+
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Could not read image.'));
+        reader.onload = () => {
+          img.onerror = () => reject(new Error('Invalid image file.'));
+          img.onload = () => {
+            const maxSide = 960;
+            const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/webp', 0.78));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function toggleResourceFields() {
+      const isVid = document.getElementById('resource-type').value === 'youtube';
+      document.getElementById('resource-image-field').classList.toggle('hidden', isVid);
+      document.getElementById('resource-video-field').classList.toggle('hidden', !isVid);
+    }
+
+    async function previewUploadedResourceFile(e) {
+      const file = e.target.files?.[0];
+      if (file) resourceDraftImageDataUrl = await compressImage(file);
+    }
+
+    function previewResourceUrlInput() {
+      const val = document.getElementById('resource-image-url').value.trim();
+      if (/^https?:\/\//i.test(val)) resourceDraftImageDataUrl = val;
+    }
+
+    function renderResourceManager() {
+      const list = currentLesson?.resources || [];
+      document.getElementById('resource-count').textContent = list.length;
+      document.getElementById('resource-list').innerHTML = list.map(r => `
+        <div class="fixed-resource-card">
+          <div class="fixed-resource-media">${r.type === 'youtube' ? buildYoutubeIframeHtml(r.videoId || r.url) : `<img src="${LessonAPI.escapeHtml(r.imageDataUrl || r.url || '')}" alt="">`}</div>
+          <div class="fixed-resource-body"><div class="text-xs font-bold">${LessonAPI.escapeHtml(r.title || '')}</div></div>
+        </div>`).join('');
+    }
+
+    async function saveResourceFromForm() {
+      if (!currentLesson) return;
+      const type = document.getElementById('resource-type').value;
+      const title = document.getElementById('resource-title').value.trim();
+      const description = document.getElementById('resource-description').value.trim();
+      const item = { id: 'res-' + Date.now().toString(36), type, section: activeSection || 'RESOURCES', title, description };
+      if (type === 'youtube') {
+        const vid = extractYoutubeIdFromText(document.getElementById('resource-video-url').value.trim());
+        if (!vid) { showToast('Enter a valid YouTube link.', 'error'); return; }
+        item.videoId = vid;
+        item.url = `https://www.youtube.com/watch?v=${vid}`;
+      } else {
+        const src = resourceDraftImageDataUrl || document.getElementById('resource-image-url').value.trim();
+        if (!src) { showToast('Upload an image or enter a URL.', 'error'); return; }
+        item.imageDataUrl = src;
+        item.url = src;
+      }
+      currentLesson.resources = currentLesson.resources || [];
+      currentLesson.resources.push(item);
+      resourceDraftImageDataUrl = null;
+      renderResourceManager();
+      showToast('Resource added. Click Save Changes to persist.', 'success');
+    }
+
+    function setBusy(btn, busy, label) {
+      if (!btn) return;
+      btn.disabled = busy;
+      btn.innerHTML = busy ? `<span class="loading loading-spinner loading-xs"></span> ${label}` : label;
+    }
+
+    function showToast(msg, type = 'success') {
+      const area = document.getElementById('toast-area');
+      const div = document.createElement('div');
+      div.className = `alert shadow-lg text-sm ${type === 'error' ? 'alert-error text-white' : 'alert-success text-white'}`;
+      div.textContent = msg;
+      area.appendChild(div);
+      setTimeout(() => div.remove(), 3500);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+BAB ESL - RESPONSIVE + LESSON PDF UPDATE
+
+Changes in this package:
+1. Added css/responsive.css and linked it from every HTML page.
+   - Adds shared small-screen layout rules for phones and tablets.
+   - Prevents page-wide horizontal overflow and keeps forms, dialogs, tables,
+     images, and lesson media within the viewport.
+2. Updated scripts/tools.js.
+   - The lesson reader no longer shrinks the entire lesson into tiny text.
+   - The annotation canvas follows the responsive lesson sheet and uses
+     device-pixel scaling for clearer drawing.
+   - PDF export switches YouTube embeds to printable thumbnail images,
+     forces lesson images to load before printing, then restores the embeds.
+3. Existing pages, lesson data structure, Apps Script files, and backend
+   integrations have been retained.
+
+Validation performed:
+- All external JavaScript files passed Node syntax checks.
+- All inline JavaScript blocks passed Node syntax checks.
+- All HTML pages parsed successfully.
+- Static local asset references were checked; unresolved references were
+  only dynamic template strings that are populated at runtime.
+
+Testing note:
+- Open the project using your normal hosting/deployment setup and test it
+  with your real Apps Script deployment/data. The local package does not
+  replace your existing backend deployment or credentials.
+- For PDF export, choose "Save as PDF" in the browser print dialog.

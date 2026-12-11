@@ -1,0 +1,4089 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BAB ESL | Book Viewer</title>
+  <link rel="icon" type="image/png" href="images/favicon.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" type="text/css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    #book-main-container {
+      width: 90vw;
+      max-width: 90vw;
+    }
+    .lesson-content { line-height: 1.85; overflow-wrap: anywhere; color: hsl(var(--bc) / 0.9); }
+    .lesson-content h1 { font-size: 1.65rem; font-weight: 800; margin: 1.1rem 0 0.65rem; letter-spacing: -0.015em; }
+    .lesson-content h2 { font-size: 1.35rem; font-weight: 750; margin: 0.95rem 0 0.5rem; letter-spacing: -0.01em; }
+    .lesson-content h3 { font-size: 1.15rem; font-weight: 700; margin: 0.8rem 0 0.4rem; }
+    .lesson-content p { margin: 0.55rem 0; }
+    .lesson-content ul { list-style: disc; padding-left: 1.5rem; margin: 0.55rem 0; }
+    .lesson-content ol { list-style: decimal; padding-left: 1.5rem; margin: 0.55rem 0; }
+    .lesson-content blockquote {
+      border-left: 4px solid hsl(var(--p));
+      background: hsl(var(--b2) / 0.65);
+      border-radius: 0 0.75rem 0.75rem 0;
+      padding: 0.75rem 1.1rem;
+      margin: 0.9rem 0;
+      color: hsl(var(--bc) / 0.8);
+    }
+    .lesson-content img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 0.85rem;
+      margin: 0.75rem 0;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+    .lesson-content .section-green-bar {
+      background: #bdf4b8;
+      color: #166534;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 0.3rem 0.65rem;
+      border-radius: 0.4rem;
+      display: inline-block;
+      margin: 0.9rem 0 0.55rem;
+    }
+    .yt-embed-frame-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 100%;
+      aspect-ratio: 16 / 9;
+      min-height: 320px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid hsl(var(--b3));
+      background: #0f172a;
+      margin: 0.85rem 0 1.25rem;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+    }
+    .yt-embed-frame-wrap iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+    .lesson-resource-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.25rem;
+      margin-top: 1rem;
+      width: 100%;
+    }
+    .lesson-resource-card {
+      width: 100%;
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid hsl(var(--b3));
+      border-radius: 1rem;
+      background: hsl(var(--b1));
+      padding: 0.85rem;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .lesson-resource-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+    }
+    .lesson-resource-media { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: hsl(var(--b2)); }
+    .lesson-resource-media img, .lesson-resource-media iframe { display: block; width: 100%; height: 100%; border: 0; object-fit: cover; }
+    .lesson-resource-copy { padding: 1rem 1.2rem 1.2rem; }
+    .lesson-resource-copy h4 { margin: 0; font-size: 1rem; font-weight: 800; }
+    .lesson-resource-copy p { margin: 0.35rem 0 0; color: hsl(var(--bc) / 0.68); font-size: 0.875rem; line-height: 1.6; }
+    .lesson-content table { width: 100%; border-collapse: collapse; margin: 0.85rem 0; border-radius: 0.75rem; overflow: hidden; }
+    .lesson-content td, .lesson-content th { border: 1px solid hsl(var(--b3)); padding: 0.6rem 0.75rem; }
+    .lesson-content th { background: hsl(var(--b2)); font-weight: 700; text-align: left; }
+
+    /* Chat-Bubble Hover Preview Tooltip for Lesson Topics */
+    #lesson-hover-tooltip {
+      --arrow-left: 48px;
+      position: fixed;
+      z-index: 950;
+      width: min(344px, calc(100vw - 24px));
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 20px;
+      box-shadow: 0 24px 54px -10px rgba(15, 23, 42, 0.24), 0 4px 14px rgba(15, 23, 42, 0.08);
+      padding: 0.72rem;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(8px) scale(0.97);
+      transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #lesson-hover-tooltip.is-visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    #lesson-hover-tooltip::before,
+    #lesson-hover-tooltip::after {
+      content: "";
+      position: absolute;
+      left: var(--arrow-left);
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+    #lesson-hover-tooltip[data-placement="above"]::before {
+      bottom: -11px;
+      border-left: 11px solid transparent;
+      border-right: 11px solid transparent;
+      border-top: 11px solid #cbd5e1;
+    }
+    #lesson-hover-tooltip[data-placement="above"]::after {
+      bottom: -9.5px;
+      border-left: 10px solid transparent;
+      border-right: 10px solid transparent;
+      border-top: 10px solid #f8fafc;
+    }
+    #lesson-hover-tooltip[data-placement="below"]::before {
+      top: -11px;
+      border-left: 11px solid transparent;
+      border-right: 11px solid transparent;
+      border-bottom: 11px solid #cbd5e1;
+    }
+    #lesson-hover-tooltip[data-placement="below"]::after {
+      top: -9.5px;
+      border-left: 10px solid transparent;
+      border-right: 10px solid transparent;
+      border-bottom: 10px solid #ffffff;
+    }
+    #lesson-hover-tooltip .tip-media-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #eef2ff;
+      border: 1px solid #e2e8f0;
+    }
+    #lesson-hover-tooltip img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    #lesson-hover-tooltip .tip-body {
+      padding: 0.72rem 0.25rem 0.18rem;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      border-radius: 0 0 14px 14px;
+    }
+    #lesson-hover-tooltip .tip-title {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.3;
+      letter-spacing: -0.01em;
+    }
+    #lesson-hover-tooltip .tip-summary {
+      margin-top: 0.3rem;
+      font-size: 0.79rem;
+      color: #475569;
+      line-height: 1.48;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    #lesson-hover-tooltip .tip-footer {
+      margin-top: 0.58rem;
+      padding-top: 0.48rem;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.71rem;
+      font-weight: 700;
+      color: #2563eb;
+    }
+
+    /* Scope #app-canvas inside #lesson-reader-view so it never leaks into Book Overview */
+    #lesson-reader-view #app-canvas {
+      position: relative !important;
+      width: 100% !important;
+      max-width: 64rem !important;
+      margin: 0 auto !important;
+    }
+
+    /* Floating Right Dock (Above #annotation-canvas z-index: 1010 so clicks always register) */
+    #teacher-toolbar {
+      position: fixed;
+      right: 16px;
+      bottom: 24px;
+      z-index: 2050;
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 4px;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+    }
+    #teacher-toolbar.is-hidden-dock {
+      display: none !important;
+    }
+    #toolbar-options {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      pointer-events: none;
+      margin-bottom: 0;
+      transition: max-height 0.24s ease, opacity 0.18s ease, margin-bottom 0.2s ease;
+    }
+    #toolbar-options.is-open {
+      max-height: 520px;
+      opacity: 1;
+      overflow: visible;
+      pointer-events: auto;
+      margin-bottom: 2px;
+    }
+    .dock-item {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dock-hover-label {
+      position: absolute;
+      right: calc(100% + 10px);
+      top: 50%;
+      transform: translateY(-50%) translateX(4px);
+      background: #282c34;
+      color: #ffffff;
+      font-size: 0.8rem;
+      font-weight: 700;
+      line-height: 1;
+      padding: 0.5rem 0.75rem;
+      border-radius: 8px;
+      white-space: nowrap;
+      box-shadow: 0 10px 22px rgba(15, 23, 42, 0.22);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+    .dock-hover-label::after {
+      content: "";
+      position: absolute;
+      left: 100%;
+      top: 50%;
+      transform: translateY(-50%);
+      border-width: 5px;
+      border-style: solid;
+      border-color: transparent transparent transparent #282c34;
+    }
+    .dock-item:hover .dock-hover-label {
+      opacity: 1;
+      transform: translateY(-50%) translateX(0);
+    }
+    .dock-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      cursor: pointer;
+      pointer-events: auto;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+    }
+    .dock-btn:hover {
+      transform: translateY(-1px);
+    }
+    .dock-btn-master {
+      position: relative;
+      background: #5414f5;
+      color: #ffffff;
+      border: 0;
+      box-shadow: 0 10px 24px rgba(84, 20, 245, 0.32);
+    }
+    .dock-btn-master::after {
+      content: "";
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 11px;
+      height: 11px;
+      border-radius: 9999px;
+      background: #00d2b8;
+      box-shadow: 0 0 0 3px rgba(0, 210, 184, 0.25);
+    }
+    .dock-btn-tool {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
+    }
+    .dock-btn-tool.is-active-tool {
+      background: #5414f5 !important;
+      color: #ffffff !important;
+      border-color: #5414f5 !important;
+      box-shadow: 0 10px 22px rgba(84, 20, 245, 0.28);
+    }
+    .dock-btn-nav {
+      background: #147efb;
+      color: #ffffff;
+      border: 0;
+      box-shadow: 0 10px 22px rgba(20, 126, 251, 0.3);
+    }
+    .dock-btn-pdf {
+      background: #ffffff;
+      color: #ef4444;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.1);
+    }
+
+    /* Navigation Popover Card */
+    #teacher-nav-menu {
+      position: fixed;
+      right: 74px;
+      bottom: 82px;
+      z-index: 2060;
+      pointer-events: auto;
+      width: 296px;
+      max-height: 72vh;
+      overflow-y: auto;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 22px;
+      box-shadow: 0 24px 54px rgba(15, 23, 42, 0.18);
+      padding: 1.25rem 1.35rem;
+    }
+    #teacher-nav-menu.is-hidden-menu {
+      display: none !important;
+    }
+    .teacher-nav-link {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      padding: 0.65rem 0.55rem;
+      border-radius: 12px;
+      text-align: left;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #1e293b;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .teacher-nav-link:hover {
+      background: #f1f5f9;
+      color: #147efb;
+    }
+
+    /* Quiz Practice Styles */
+    .quiz-part-card {
+      background: #ffffff;
+      border: 1px solid #dce7f7;
+      border-radius: 16px;
+      padding: 1.5rem 1.75rem;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.035);
+      margin-bottom: 1.35rem;
+    }
+    .quiz-part-heading {
+      color: #2563eb;
+      font-size: 1.12rem;
+      font-weight: 800;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid #3b82f6;
+      margin-bottom: 1.2rem;
+    }
+    .word-bank-box {
+      position: -webkit-sticky;
+      position: sticky;
+      top: 76px; /* Clears the sticky top navbar */
+      z-index: 30;
+      border: 2px solid #5b21b6;
+      border-radius: 18px;
+      padding: 1rem 1.35rem 1.15rem;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      margin: 0.5rem auto 1.85rem;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(91, 33, 182, 0.08);
+      transition: transform 0.22s ease, box-shadow 0.22s ease, padding 0.22s ease, border-color 0.22s ease;
+    }
+    .word-bank-box.is-pinned {
+      box-shadow: 0 12px 28px rgba(79, 70, 229, 0.18);
+      border-color: #4f46e5;
+      padding: 0.75rem 1.15rem 0.9rem;
+    }
+    .word-bank-box.is-pinned .word-bank-title {
+      font-size: 0.95rem !important;
+      margin-bottom: 0.55rem;
+    }
+    .word-bank-box.is-pinned .word-chip {
+      padding: 0.36rem 0.95rem !important;
+      font-size: 0.92rem !important;
+    }
+    .word-bank-title {
+      color: #2563eb;
+      font-weight: 800;
+      font-size: 1.12rem;
+      margin-bottom: 0.95rem;
+      letter-spacing: 0.01em;
+      transition: all 0.2s ease;
+    }
+    @media (max-width: 640px) {
+      .word-bank-box {
+        top: 64px;
+        padding: 0.75rem 0.85rem;
+        max-height: 34vh;
+        overflow-y: auto;
+      }
+    }
+    .word-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.48rem 1.15rem;
+      border: 1.5px solid #6366f1;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      color: #0f172a;
+      background: #ffffff;
+      cursor: grab;
+      user-select: none;
+      transition: all 0.15s ease;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    .word-chip:active { cursor: grabbing; }
+    .word-chip:hover { background: #eef2ff; border-color: #4f46e5; transform: translateY(-1px); }
+    .word-chip.used { opacity: 0.35; }
+    .fill-blank-row {
+      padding: 0.65rem 0.25rem;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .fill-blank-sentence {
+      font-size: 1.05rem;
+      line-height: 2.2;
+      color: #0f172a;
+      font-weight: 500;
+    }
+    .blank-slot {
+      display: inline-block;
+      vertical-align: middle;
+      border: 1.5px solid #818cf8;
+      border-radius: 10px;
+      padding: 0.32rem 0.75rem;
+      min-width: 215px;
+      max-width: 270px;
+      margin: 0 0.4rem;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #1e293b;
+      text-align: center;
+      outline: none;
+      background: #ffffff;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+    .blank-slot::placeholder {
+      color: #94a3b8;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+    .blank-slot:focus {
+      border-color: #4f46e5;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+    }
+    .scramble-dropzone {
+      min-height: 48px;
+      border: 2px dashed #6366f1;
+      border-radius: 12px;
+      background: #f8fafc;
+      padding: 0.55rem 0.75rem;
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.35rem;
+      width: 100%;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .letter-tile {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: #1e293b;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 0.9rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .letter-tile:hover { transform: translateY(-1px); background: #0f172a; }
+    .letter-tile.picked { opacity: 0.25; pointer-events: none; }
+    .letter-tile.placed { background: #4635e3; }
+    .is-correct { border-color: #16a34a !important; background: #dcfce7 !important; }
+
+    /* Light-green correct answer option highlight & red wrong selection highlight */
+    .quiz-option-row {
+      border: 1.5px solid transparent;
+      border-radius: 12px;
+      transition: all 0.18s ease;
+    }
+    .quiz-option-row.option-correct-highlight {
+      background-color: #dcfce7 !important;
+      border-color: #4ade80 !important;
+      color: #14532d !important;
+      box-shadow: 0 2px 8px rgba(22, 163, 74, 0.12);
+    }
+    .quiz-option-row.option-wrong-highlight {
+      background-color: #fee2e2 !important;
+      border-color: #f87171 !important;
+      color: #7f1d1d !important;
+    }
+    .correct-pill-badge {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.2rem 0.65rem;
+      border-radius: 9999px;
+      background: #16a34a;
+      color: #ffffff;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .wrong-pill-badge {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.2rem 0.65rem;
+      border-radius: 9999px;
+      background: #dc2626;
+      color: #ffffff;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    /* Professional Score Card */
+    .quiz-pro-scorecard {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.35rem;
+      border-radius: 16px;
+      border: 1.5px solid #e2e8f0;
+      background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      margin: 1rem 0 0.75rem;
+    }
+    .quiz-pro-scorecard.tier-excellent {
+      border-color: #86efac;
+      background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+    }
+    .quiz-pro-scorecard.tier-good {
+      border-color: #93c5fd;
+      background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+    }
+    .quiz-pro-scorecard.tier-retry {
+      border-color: #fcd34d;
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+    }
+
+    /* Scramble Multi-Word Space Slot & Single-Line Auto-Fit Layout */
+    .scramble-space-gap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: var(--sc-gap-w, 20px);
+      height: var(--sc-tile-size, 40px);
+      border-bottom: 2.5px dashed #6366f1;
+      margin: 0 2px;
+      color: #4f46e5;
+      font-size: 0.8rem;
+      font-weight: 800;
+      user-select: none;
+    }
+    .scramble-tiles-row {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.35rem;
+      width: 100%;
+      overflow: hidden;
+      padding-top: 0.25rem;
+    }
+    .scramble-word-pool-group {
+      display: inline-flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: var(--sc-inner-gap, 4px);
+      padding: var(--sc-group-pad, 5px);
+      border-radius: 11px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      min-width: 0;
+    }
+    .scramble-pool-word-divider {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: var(--sc-gap-w, 20px);
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #6366f1;
+      user-select: none;
+    }
+    .scramble-dropzone-word-group {
+      display: inline-flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: var(--sc-inner-gap, 4px);
+      min-height: calc(var(--sc-tile-size, 40px) + 8px);
+      padding: 4px var(--sc-group-pad, 6px);
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      min-width: 0;
+    }
+    .scramble-dropzone .letter-tile,
+    .scramble-tiles-row .letter-tile {
+      width: var(--sc-tile-size, 40px) !important;
+      height: var(--sc-tile-size, 40px) !important;
+      min-width: var(--sc-tile-size, 40px) !important;
+      font-size: var(--sc-font-size, 0.98rem) !important;
+      flex: 0 0 auto;
+      border-radius: 8px;
+    }
+    .scramble-word-group-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.2rem 0.65rem;
+      border-radius: 9999px;
+      background: #eef2ff;
+      color: #4338ca;
+      font-size: 0.75rem;
+      font-weight: 800;
+    }
+
+    .is-wrong { border-color: #dc2626 !important; background: #fef2f2 !important; }
+
+    /* Connector-Line Vocabulary Matching UI */
+    .match-pair-stage {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(220px, 340px) minmax(240px, 380px);
+      justify-content: space-between;
+      align-items: center;
+      gap: 2.5rem;
+      padding: 1.35rem 1.5rem;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      background: #ffffff;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.025);
+      margin-bottom: 1.25rem;
+    }
+    .match-connector-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+      overflow: visible;
+    }
+    .match-left-card {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.85rem;
+      padding: 1rem 1.2rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 0.95rem;
+      line-height: 1.45;
+    }
+    .match-node-dot {
+      flex: 0 0 auto;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      border: 1.5px solid #86efac;
+      background: #dcfce7;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .match-node-dot::after {
+      content: "";
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+      background: #16a34a;
+    }
+    .match-right-stack {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+    .match-option-pill {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 11px;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 0.92rem;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .match-option-pill:hover { background: #f1f5f9; border-color: #94a3b8; }
+    .match-option-pill.selected {
+      background: #ffffff;
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.14);
+    }
+    .match-option-pill.is-correct { border-color: #16a34a !important; background: #f0fdf4 !important; }
+    .match-option-pill.is-wrong { border-color: #dc2626 !important; background: #fef2f2 !important; }
+    .match-right-dot {
+      margin-left: auto;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      border: 1.5px solid #86efac;
+      background: #dcfce7;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+    }
+    .match-right-dot::after {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: #16a34a;
+    }
+    .match-option-pill.selected .match-right-dot { display: inline-flex; }
+    @media (max-width: 768px) {
+      #book-main-container {
+        width: 94vw;
+        max-width: 94vw;
+      }
+      .match-pair-stage { grid-template-columns: 1fr; gap: 1.25rem; }
+      .match-connector-svg { display: none; }
+      #teacher-toolbar {
+        right: 12px;
+        bottom: 18px;
+        gap: 10px;
+      }
+      .dock-btn {
+        width: 40px;
+        height: 40px;
+        font-size: 0.92rem;
+      }
+      #teacher-nav-menu {
+        right: 62px;
+        bottom: 72px;
+        width: 248px;
+      }
+    }
+  
+    .listening-dialogue-speaker {
+      font-size: 1.2em;
+      font-weight: 800;
+      color: #1d4ed8;
+      letter-spacing: 0.01em;
+    }
+    .listening-voice-panel {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      border-radius: 0.85rem;
+      padding: 0.85rem 1rem;
+      margin-bottom: 1rem;
+    }
+    .listening-part-line {
+      border-radius: 0.65rem;
+      padding: 0.5rem 0.75rem;
+      margin-bottom: 0.4rem;
+      border-left: 4px solid transparent;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .listening-part-line.is-reading-now {
+      background: rgba(37, 99, 235, 0.14);
+      border-left-color: #2563eb;
+    }
+    .listening-part-line.is-already-read {
+      background: rgba(22, 163, 74, 0.08);
+      border-left-color: #16a34a;
+      opacity: 0.9;
+    }
+    .listening-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .listening-status-badge.badge-reading-now {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .listening-status-badge.badge-already-read {
+      background: #dcfce7;
+      color: #15803d;
+      border: 1px solid #86efac;
+    }
+
+  
+    /* Responsive, Student-Friendly Lesson Typography & Spacing (PC, Tablet & Smartphone) */
+    #lesson-sections {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(2rem, 3.2vw, 3rem);
+    }
+    #lesson-sections > section {
+      padding-bottom: clamp(1.25rem, 2vw, 1.85rem);
+    }
+    #lesson-sections > section > div:first-child h3 {
+      font-size: clamp(1.1rem, 1.5vw, 1.35rem) !important;
+      letter-spacing: 0.03em;
+    }
+    #lesson-sections > section > div:first-child i {
+      font-size: clamp(1.15rem, 1.6vw, 1.4rem) !important;
+    }
+    .lesson-content {
+      font-size: clamp(1.06rem, 1.35vw, 1.24rem) !important;
+      line-height: 1.92 !important;
+      letter-spacing: 0.006em;
+      color: hsl(var(--bc) / 0.92);
+    }
+    .lesson-content h1 {
+      font-size: clamp(1.5rem, 2.2vw, 1.95rem) !important;
+      line-height: 1.35;
+      margin: 1.25rem 0 0.75rem;
+    }
+    .lesson-content h2 {
+      font-size: clamp(1.3rem, 1.8vw, 1.6rem) !important;
+      line-height: 1.4;
+      margin: 1.1rem 0 0.65rem;
+    }
+    .lesson-content h3 {
+      font-size: clamp(1.15rem, 1.5vw, 1.38rem) !important;
+      line-height: 1.45;
+      margin: 0.95rem 0 0.5rem;
+    }
+    .lesson-content p {
+      margin: 0.75rem 0 !important;
+    }
+    .lesson-content ul,
+    .lesson-content ol {
+      padding-left: 1.65rem;
+      margin: 0.8rem 0 !important;
+    }
+    .lesson-content li {
+      margin: 0.5rem 0 !important;
+      padding-left: 0.25rem;
+    }
+    .lesson-content blockquote {
+      padding: 1rem 1.35rem !important;
+      margin: 1.1rem 0 !important;
+      font-size: clamp(1.04rem, 1.3vw, 1.2rem) !important;
+      line-height: 1.85 !important;
+    }
+    .lesson-content table {
+      margin: 1.1rem 0 !important;
+      font-size: clamp(1rem, 1.25vw, 1.16rem) !important;
+    }
+    .lesson-content td,
+    .lesson-content th {
+      padding: 0.85rem 1rem !important;
+      line-height: 1.7 !important;
+    }
+    .lesson-resource-copy h4 {
+      font-size: clamp(1.1rem, 1.4vw, 1.28rem) !important;
+    }
+    .lesson-resource-copy p {
+      font-size: clamp(1rem, 1.25vw, 1.14rem) !important;
+      line-height: 1.75 !important;
+    }
+    .listening-part-line {
+      padding: 0.75rem 1rem !important;
+      margin-bottom: 0.65rem !important;
+      font-size: clamp(1.06rem, 1.35vw, 1.24rem) !important;
+      line-height: 1.9 !important;
+    }
+
+    /* Quiz Parts: Larger, Clean, Touch-Friendly Typography & Spacing */
+    .quiz-part-card {
+      padding: clamp(1.35rem, 2.5vw, 2.15rem) !important;
+      margin-bottom: 1.75rem !important;
+      border-radius: 18px !important;
+    }
+    .quiz-part-heading {
+      font-size: clamp(1.22rem, 1.65vw, 1.48rem) !important;
+      padding-bottom: 0.65rem !important;
+      margin-bottom: 1.45rem !important;
+    }
+    #viewer-quiz-container [data-part-block] {
+      margin-bottom: 1.55rem !important;
+    }
+    #viewer-quiz-container [data-part-block] > p:first-child {
+      font-size: clamp(1.08rem, 1.38vw, 1.26rem) !important;
+      line-height: 1.7 !important;
+      margin-bottom: 0.65rem !important;
+    }
+    #viewer-quiz-container label.cursor-pointer {
+      padding: 0.55rem 0.75rem !important;
+      gap: 0.85rem !important;
+      border-radius: 12px !important;
+      transition: background-color 0.15s ease;
+    }
+    #viewer-quiz-container label.cursor-pointer:hover {
+      background-color: #f8fafc;
+    }
+    #viewer-quiz-container label.cursor-pointer span {
+      font-size: clamp(1.02rem, 1.28vw, 1.18rem) !important;
+      line-height: 1.65 !important;
+    }
+    .word-bank-title {
+      font-size: clamp(1.15rem, 1.45vw, 1.32rem) !important;
+    }
+    .word-chip {
+      padding: 0.58rem 1.25rem !important;
+      font-size: clamp(1rem, 1.25vw, 1.14rem) !important;
+    }
+    .fill-blank-row {
+      padding: 0.9rem 0.35rem !important;
+    }
+    .fill-blank-sentence {
+      font-size: clamp(1.08rem, 1.35vw, 1.24rem) !important;
+      line-height: 2.35 !important;
+    }
+    .blank-slot {
+      font-size: clamp(1rem, 1.22vw, 1.14rem) !important;
+      padding: 0.42rem 0.85rem !important;
+      min-width: min(230px, 75vw) !important;
+    }
+    .letter-tile {
+      width: 44px !important;
+      height: 44px !important;
+      font-size: 1.05rem !important;
+    }
+    .match-left-card {
+      padding: 1.1rem 1.35rem !important;
+      font-size: clamp(1.04rem, 1.28vw, 1.18rem) !important;
+      line-height: 1.6 !important;
+    }
+    .match-option-pill {
+      padding: 0.88rem 1.15rem !important;
+      font-size: clamp(1.02rem, 1.25vw, 1.15rem) !important;
+      line-height: 1.55 !important;
+    }
+    .feedback-note {
+      font-size: clamp(0.92rem, 1.1vw, 1.02rem) !important;
+      margin-top: 0.45rem !important;
+    }
+    @media (max-width: 640px) {
+      .quiz-part-card {
+        padding: 1.15rem 1rem !important;
+      }
+      .blank-slot {
+        min-width: 175px !important;
+        max-width: 100% !important;
+      }
+      .letter-tile {
+        width: 40px !important;
+        height: 40px !important;
+      }
+    }
+
+
+    /* Keep Top Navbar Above Canvas/Text-Layer Drawings & Notes */
+    header.sticky {
+      z-index: 1200 !important;
+      position: sticky;
+      top: 0;
+    }
+
+    /* Prevent unwanted horizontal scrollbar on lesson page */
+    html, body {
+      overflow-x: clip !important;
+      max-width: 100% !important;
+    }
+    .drawer,
+    .drawer-content,
+    #book-main-container,
+    #lesson-reader-view,
+    #app-canvas {
+      max-width: 100%;
+      overflow-x: clip;
+    }
+    #annotation-canvas,
+    #text-layer {
+      max-width: 100% !important;
+      overflow: hidden !important;
+    }
+
+    /* Fullscreen Lesson Image Viewer */
+    .lesson-content img,
+    .lesson-resource-media img {
+      cursor: zoom-in;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .lesson-content img:hover,
+    .lesson-resource-media img:hover {
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+    }
+    #lesson-image-lightbox {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate3d(-50%, -50%, 0);
+      width: min(740px, 88vw);
+      height: min(610px, 80vh);
+      min-width: 340px;
+      min-height: 280px;
+      z-index: 4000;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #050911;
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 18px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.06);
+      user-select: none;
+      overflow: hidden;
+      resize: both;
+    }
+    #lesson-image-lightbox.is-open {
+      display: flex;
+    }
+    #lesson-image-lightbox.is-window-dragging {
+      transition: none !important;
+    }
+    #lesson-image-lightbox:fullscreen,
+    #lesson-image-lightbox:-webkit-full-screen {
+      left: 0 !important;
+      top: 0 !important;
+      transform: none !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      max-width: 100vw !important;
+      max-height: 100vh !important;
+      border-radius: 0 !important;
+      border: 0 !important;
+      background: #04070d;
+    }
+    .lil-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 16px;
+      background: rgba(8, 13, 24, 0.95);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      z-index: 10;
+      flex-shrink: 0;
+      cursor: grab;
+      touch-action: none;
+    }
+    .lil-topbar:active {
+      cursor: grabbing;
+    }
+    .lil-topbar button,
+    .lil-topbar .lil-controls {
+      cursor: default;
+    }
+    .lil-topbar button {
+      cursor: pointer;
+    }
+    .lil-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .lil-badge-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: #2563eb;
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+    }
+    .lil-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lil-subtitle {
+      font-size: 11px;
+      color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+    .lil-controls {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .lil-btn {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.85);
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+    }
+    .lil-btn:hover {
+      background: rgba(30, 41, 59, 0.95);
+      border-color: rgba(148, 163, 184, 0.45);
+    }
+    .lil-btn-icon {
+      width: 32px;
+      padding: 0;
+      font-size: 14px;
+    }
+    .lil-zoom-readout {
+      min-width: 52px;
+      height: 32px;
+      padding: 0 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.7);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .lil-btn-close {
+      background: #dc2626;
+      border-color: #ef4444;
+      color: #ffffff;
+      padding: 0 13px;
+    }
+    .lil-btn-close:hover {
+      background: #b91c1c;
+      border-color: #f87171;
+    }
+    .lil-stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 36px;
+      overflow: hidden;
+      cursor: grab;
+    }
+    .lil-stage.is-dragging {
+      cursor: grabbing;
+    }
+    .lil-stage.is-zoomed {
+      cursor: grab;
+    }
+    .lil-stage.is-zoomed.is-dragging {
+      cursor: grabbing;
+    }
+    #lil-image-frame {
+      position: relative;
+      max-width: 86vw;
+      max-height: calc(100vh - 128px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: center center;
+      transition: transform 0.08s ease-out;
+      will-change: transform;
+    }
+    #lil-image-frame.is-snapping {
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #lil-image-el {
+      max-width: 86vw;
+      max-height: calc(100vh - 128px);
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border-radius: 16px;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+      -webkit-user-drag: none;
+    }
+    .lil-footer {
+      padding: 8px 16px;
+      text-align: center;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #64748b;
+      background: rgba(4, 7, 13, 0.92);
+      flex-shrink: 0;
+    }
+    @media (max-width: 640px) {
+      .lil-subtitle { display: none; }
+      .lil-topbar { padding: 10px 12px; gap: 8px; }
+      .lil-btn-fullscreen-label { display: none; }
+      .lil-stage { padding: 14px; }
+    }
+
+  </style>
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="min-h-screen bg-base-200 font-sans overflow-x-clip">
+  <div class="drawer lg:drawer-open min-h-screen">
+    <input id="main-drawer" type="checkbox" class="drawer-toggle">
+    <div class="drawer-content flex min-h-screen flex-col">
+      <header class="sticky top-0 z-40 border-b border-base-300 bg-base-100/90 backdrop-blur">
+        <div id="topnav-placeholder"></div>
+      </header>
+
+      <main class="mx-auto flex-1 space-y-6 py-5 sm:py-7" id="book-main-container">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-base-300/80 bg-base-100 px-4 py-3 sm:px-6 shadow-xs">
+          <div class="flex flex-wrap items-center gap-3 min-w-0">
+            <a id="lesson-library-back-link" href="pages/book-menu.html" class="link link-primary text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 shrink-0">
+              <i class="fa-solid fa-arrow-left"></i> Lesson library
+            </a>
+            <span class="text-base-300 hidden sm:inline">|</span>
+            <div id="top-book-meta" class="hidden flex items-center gap-2.5 min-w-0">
+              <img id="top-book-cover" src="images/bab.png" alt="Book" class="h-7 w-7 rounded-md object-cover border border-base-300 shrink-0">
+              <span id="top-book-title" class="font-extrabold text-xs sm:text-sm truncate max-w-[200px] sm:max-w-xs"></span>
+              <span id="top-book-category-pill" class="badge badge-primary badge-outline badge-xs sm:badge-sm font-semibold shrink-0"></span>
+            </div>
+          </div>
+
+          <div id="top-reader-controls" class="hidden flex flex-wrap items-center gap-2">
+            <select id="top-lesson-select" onchange="selectLesson(Number(this.value))" class="select select-bordered select-xs sm:select-sm rounded-xl font-semibold max-w-[190px] sm:max-w-xs" aria-label="Select lesson topic"></select>
+            <div class="join">
+              <button id="previous-lesson" class="btn btn-outline btn-xs sm:btn-sm join-item rounded-l-xl" onclick="moveLesson(-1)" title="Previous lesson">
+                <i class="fa-solid fa-chevron-left"></i>
+              </button>
+              <button id="next-lesson" class="btn btn-outline btn-xs sm:btn-sm join-item rounded-r-xl" onclick="moveLesson(1)" title="Next lesson">
+                <i class="fa-solid fa-chevron-right"></i>
+              </button>
+            </div>
+            <button id="back-to-overview-btn" type="button" onclick="showBookOverview()" class="btn btn-xs sm:btn-sm btn-ghost font-semibold text-base-content/80 rounded-xl">
+              <i class="fa-solid fa-book-open mr-1"></i> Book Overview & Contents
+            </button>
+          </div>
+        </div>
+
+        <div id="viewer-error" class="alert alert-error hidden rounded-2xl shadow-sm"></div>
+
+        <div id="viewer-loading" class="card border border-base-300 bg-base-100 p-14 text-center shadow-sm rounded-2xl">
+          <span class="loading loading-spinner loading-lg mx-auto text-primary"></span>
+          <p class="mt-3 text-sm font-medium text-base-content/60">Loading book contents...</p>
+        </div>
+
+        <div id="book-overview-view" class="hidden space-y-6">
+          <div class="card bg-base-100 border border-base-300 shadow-sm overflow-hidden rounded-2xl">
+            <div class="relative h-64 sm:h-80 bg-base-200">
+              <img id="overview-book-cover" src="images/bab.png" alt="Book Cover" class="w-full h-full object-cover">
+              <div class="absolute inset-0 bg-gradient-to-t from-base-100 via-base-100/20 to-transparent"></div>
+              <span id="overview-book-category" class="absolute top-4 left-4 badge badge-neutral font-semibold px-3 py-2.5 shadow-md">Foundation Skills</span>
+            </div>
+            <div class="card-body p-6 sm:p-8">
+              <h1 id="overview-book-title" class="text-2xl sm:text-4xl font-extrabold tracking-tight mb-2"></h1>
+              <p id="overview-book-description" class="text-sm sm:text-base text-base-content/75 leading-relaxed max-w-4xl"></p>
+            </div>
+          </div>
+
+          <div id="overview-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6 hidden"></div>
+
+          <div class="card bg-base-100 border border-base-300 shadow-sm p-5 sm:p-7 rounded-2xl">
+            <div class="flex items-center justify-between border-b border-base-200 pb-4 mb-5">
+              <h3 class="font-extrabold text-base sm:text-lg flex items-center gap-2.5">
+                <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <i class="fa-solid fa-book-open text-sm"></i>
+                </span>
+                <span>Contents of the Books</span>
+              </h3>
+              <span id="overview-lesson-count" class="badge badge-ghost font-semibold text-xs sm:text-sm py-3 px-3.5"></span>
+            </div>
+
+            <ol id="overview-contents-list" class="space-y-3.5"></ol>
+
+            <div id="overview-no-lessons" class="hidden rounded-2xl border border-dashed border-base-300 p-10 text-center text-sm text-base-content/55">
+              This book does not have lesson topics yet.
+            </div>
+          </div>
+        </div>
+
+        <div id="lesson-reader-view" class="hidden">
+          <div id="app-canvas">
+
+            <article class="relative z-10 mx-auto w-full max-w-5xl rounded-3xl border border-base-300/80 bg-base-100 p-5 sm:p-10 shadow-sm">
+              <div class="border-b border-base-200 pb-7">
+                <span id="lesson-category-badge" class="inline-block rounded-full bg-indigo-600 px-3.5 py-1 text-xs font-bold text-white shadow-xs mb-3">
+                  Core Skills
+                </span>
+                <h1 id="lesson-title" class="text-2xl sm:text-4xl font-black tracking-tight text-base-content"></h1>
+                <p id="lesson-summary" class="mt-2.5 text-sm sm:text-base text-base-content/65 leading-relaxed"></p>
+              </div>
+
+              <div id="lesson-sections" class="mt-8 space-y-10"></div>
+
+              <div class="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-base-200 pt-6">
+                <button type="button" onclick="showBookOverview()" class="btn btn-ghost btn-sm rounded-xl font-semibold">
+                  <i class="fa-solid fa-list-ul mr-1"></i> All Topics
+                </button>
+                <div class="flex items-center gap-2">
+                  <button id="bottom-previous-lesson" class="btn btn-outline btn-sm rounded-xl" onclick="moveLesson(-1)">
+                    <i class="fa-solid fa-chevron-left"></i> Previous Topic
+                  </button>
+                  <button id="bottom-next-lesson" class="btn btn-primary btn-sm text-white rounded-xl" onclick="moveLesson(1)">
+                    Next Topic <i class="fa-solid fa-chevron-right"></i>
+                  </button>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <canvas id="annotation-canvas"></canvas>
+        <div id="text-layer"></div>
+
+        <aside id="teacher-toolbar" class="is-hidden-dock" aria-label="Lesson Content Tools">
+          <div id="toolbar-options">
+            <div class="dock-item">
+              <span class="dock-hover-label">Pointer</span>
+              <button type="button" id="tool-pointer" class="dock-btn dock-btn-tool is-active-tool text-slate-800" aria-label="Pointer" onclick="activatePointerMode()">
+                <i class="fa-solid fa-arrow-pointer"></i>
+              </button>
+            </div>
+            <div class="dock-item">
+              <span class="dock-hover-label">Text Note</span>
+              <button type="button" id="tool-text" class="dock-btn dock-btn-tool text-blue-600 font-black" aria-label="Text Note" onclick="setTool('text')">
+                <span class="text-lg leading-none">A</span>
+              </button>
+            </div>
+            <div class="dock-item">
+              <span class="dock-hover-label">Image (Ctrl+V)</span>
+              <button type="button" id="tool-image" class="dock-btn dock-btn-tool text-emerald-500" aria-label="Image" onclick="setTool('image')">
+                <i class="fa-solid fa-image"></i>
+              </button>
+            </div>
+            <div class="dock-item">
+              <span class="dock-hover-label">Pencil</span>
+              <button type="button" id="tool-pencil" class="dock-btn dock-btn-tool text-slate-400" aria-label="Pencil" onclick="setTool('pencil')">
+                <i class="fa-solid fa-pencil"></i>
+              </button>
+            </div>
+            <div class="dock-item">
+              <span class="dock-hover-label">Pen</span>
+              <button type="button" id="tool-pen" class="dock-btn dock-btn-tool text-red-500" aria-label="Pen" onclick="setTool('pen')">
+                <i class="fa-solid fa-pen-nib"></i>
+              </button>
+            </div>
+            <div class="dock-item">
+              <span class="dock-hover-label">Highlighter</span>
+              <button type="button" id="tool-highlighter" class="dock-btn dock-btn-tool text-amber-400" aria-label="Highlighter" onclick="setTool('highlighter')">
+                <i class="fa-solid fa-highlighter"></i>
+              </button>
+            </div>
+            <div class="dock-item">
+              <span class="dock-hover-label">Eraser</span>
+              <button type="button" id="tool-eraser" class="dock-btn dock-btn-tool text-slate-800" aria-label="Eraser" onclick="setTool('eraser')">
+                <i class="fa-solid fa-eraser"></i>
+              </button>
+            </div>
+            <div class="dock-item">
+              <span class="dock-hover-label">Clear Canvas</span>
+              <button type="button" id="tool-clear" class="dock-btn dock-btn-tool text-red-500" aria-label="Clear Canvas" onclick="clearCanvas()">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="dock-item">
+            <span class="dock-hover-label">Tools</span>
+            <button type="button" id="toolbar-master-btn" class="dock-btn dock-btn-master" aria-label="Toggle Tools" onclick="toggleToolbarMenu()">
+              <i class="fa-solid fa-bucket"></i>
+            </button>
+          </div>
+
+          <div class="dock-item">
+            <span class="dock-hover-label">Shortcuts</span>
+            <button type="button" id="tool-nav" class="dock-btn dock-btn-nav" aria-label="Toggle Section Navigation" onclick="toggleTeacherNavMenu()">
+              <i class="fa-regular fa-compass text-xl"></i>
+            </button>
+          </div>
+
+          <div class="dock-item">
+            <span class="dock-hover-label">Download Lesson PDF</span>
+            <button type="button" id="tool-pdf" class="dock-btn dock-btn-pdf" aria-label="Download Lesson PDF" onclick="downloadLessonPDF()">
+              <i class="fa-solid fa-file-pdf text-lg"></i>
+            </button>
+          </div>
+        </aside>
+
+        <div id="teacher-nav-menu" class="is-hidden-menu" role="dialog" aria-label="Lesson Section Navigation">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">NAVIGATION</span>
+            <button type="button" class="text-slate-400 hover:text-slate-700 text-sm px-1" aria-label="Close Navigation" onclick="toggleTeacherNavMenu()">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+          <div id="teacher-nav-list" class="space-y-1"></div>
+        </div>
+
+
+        <!-- Fullscreen Lesson Image Viewer -->
+        <div id="lesson-image-lightbox" role="dialog" aria-modal="true" aria-label="Fullscreen Image Viewer">
+          <div class="lil-topbar">
+            <div class="lil-brand">
+              <div class="lil-badge-icon"><i class="fa-solid fa-magnifying-glass-plus"></i></div>
+              <div class="min-w-0">
+                <div id="lil-title" class="lil-title">IMAGE VIEWER</div>
+                <div class="lil-subtitle">Scroll to zoom &bull; +/- to zoom, drag to pan &bull; Click &times; Close or Esc to exit</div>
+              </div>
+            </div>
+
+            <div class="lil-controls">
+              <button type="button" id="lil-zoom-out" class="lil-btn lil-btn-icon" title="Zoom Out (-)" aria-label="Zoom Out">
+                <i class="fa-solid fa-minus"></i>
+              </button>
+              <button type="button" id="lil-zoom-reset" class="lil-zoom-readout" title="Reset Zoom (100%)" aria-label="Reset Zoom">
+                100%
+              </button>
+              <button type="button" id="lil-zoom-in" class="lil-btn lil-btn-icon" title="Zoom In (+)" aria-label="Zoom In">
+                <i class="fa-solid fa-plus"></i>
+              </button>
+              <button type="button" id="lil-close-btn" class="lil-btn lil-btn-close" title="Close Viewer (Esc)" aria-label="Close Viewer">
+                <i class="fa-solid fa-xmark"></i>
+                <span>Close</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="lil-stage" class="lil-stage">
+            <div id="lil-image-frame">
+              <img id="lil-image-el" src="" alt="Expanded lesson image">
+            </div>
+          </div>
+
+          <div class="lil-footer">
+            <span id="lil-caption-label">PICTURE</span> &mdash; SCROLL TO ZOOM &bull; +/- TO ZOOM, DRAG TO PAN
+          </div>
+        </div>
+
+        <div id="lesson-hover-tooltip" data-placement="above" role="tooltip" aria-hidden="true">
+          <div class="tip-media-wrap">
+            <img id="lesson-tooltip-img" src="images/bab.png" alt="">
+          </div>
+          <div class="tip-body">
+            <div id="lesson-tooltip-title" class="tip-title"></div>
+            <div id="lesson-tooltip-summary" class="tip-summary"></div>
+            <div class="tip-footer">
+              <span><i class="fa-solid fa-book-open-reader mr-1"></i> Lesson Topic</span>
+              <span>Open Lesson <i class="fa-solid fa-arrow-right ml-1"></i></span>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <div class="drawer-side z-[900]">
+      <label for="main-drawer" class="drawer-overlay" aria-label="close sidebar"></label>
+      <div id="navbar-placeholder" class="menu min-h-full w-64 border-r border-base-300 bg-base-100 p-4 lg:w-20"></div>
+    </div>
+  </div>
+
+  <script src="scripts/config.js"></script>
+  <script src="scripts/lesson-api.js"></script>
+  <script src="scripts/nav.js"></script>
+  <script src="scripts/topnav.js"></script>
+  <script src="scripts/tools.js"></script>
+  <script>
+    const FALLBACK_SEQUENCE = [
+      "WARM_UP",
+      "VOCABULARY",
+      "READING_ACTIVITY",
+      "LISTENING_ACTIVITY",
+      "RESOURCES",
+      "SPEAKING_PRACTICE",
+      "QUIZ_PRACTICE"
+    ];
+
+    const SECTION_FALLBACK_LABELS = {
+      WARM_UP: "WARM-UP",
+      VOCABULARY: "VOCABULARY",
+      READING_ACTIVITY: "READING",
+      LISTENING_ACTIVITY: "LISTENING",
+      SPEAKING_PRACTICE: "SPEAKING",
+      QUIZ_PRACTICE: "Quiz Practice",
+      RESOURCES: "RESOURCES"
+    };
+
+    const SECTION_ICONS = {
+      WARM_UP: "fa-fire",
+      VOCABULARY: "fa-book",
+      READING_ACTIVITY: "fa-book-open",
+      LISTENING_ACTIVITY: "fa-headphones",
+      SPEAKING_PRACTICE: "fa-comments",
+      QUIZ_PRACTICE: "fa-pen-to-square",
+      RESOURCES: "fa-photo-film"
+    };
+
+    const SECTION_ICON_COLORS = {
+      WARM_UP: "text-blue-500",
+      VOCABULARY: "text-blue-500",
+      READING_ACTIVITY: "text-blue-500",
+      LISTENING_ACTIVITY: "text-blue-500",
+      SPEAKING_PRACTICE: "text-blue-500",
+      QUIZ_PRACTICE: "text-blue-500",
+      RESOURCES: "text-blue-500"
+    };
+
+    let currentBookData = null;
+    let activeLessonIndex = 0;
+    let activeQuizParts = [];
+    let scrambleState = {};
+    let matchingSelections = {};
+    let isLessonReaderActive = false;
+
+    const params = new URLSearchParams(location.search);
+    const requestedBookKey = params.get('bookKey') || '';
+    const requestedLessonId = params.get('lessonId') || '';
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadBook();
+    });
+    window.addEventListener('resize', () => {
+      drawAllMatchingLines();
+      autoFitAllScrambleRows();
+      hideLessonHoverTooltip();
+    });
+    window.addEventListener('scroll', () => hideLessonHoverTooltip(), { passive: true });
+
+    function toRoman(num) {
+      const lookup = [
+        ['X', 10], ['IX', 9], ['V', 5], ['IV', 4], ['I', 1]
+      ];
+      let n = Math.max(1, Number(num) || 1);
+      let out = '';
+      for (const [sym, val] of lookup) {
+        while (n >= val) { out += sym; n -= val; }
+      }
+      return out;
+    }
+
+    function scrollToTopSmooth() {
+      const drawerContent = document.querySelector('.drawer-content');
+      if (drawerContent && drawerContent.scrollTop > 0) {
+        drawerContent.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function syncActiveToolButtonState(tool) {
+      document.querySelectorAll('#toolbar-options .dock-btn-tool').forEach(btn => {
+        btn.classList.remove('is-active-tool');
+      });
+      const activeBtn = document.getElementById(`tool-${tool}`);
+      if (activeBtn && tool !== 'clear') {
+        activeBtn.classList.add('is-active-tool');
+      }
+    }
+
+    function activatePointerMode() {
+      if (typeof isDrawing !== 'undefined') isDrawing = false;
+      if (typeof setTool === 'function') {
+        setTool('pointer');
+      } else {
+        currentTool = 'pointer';
+      }
+      const annCanvas = document.getElementById('annotation-canvas');
+      const txtLayer = document.getElementById('text-layer');
+      if (annCanvas) {
+        annCanvas.style.pointerEvents = 'none';
+        annCanvas.className = 'cursor-pointer-mode';
+      }
+      if (txtLayer) txtLayer.style.pointerEvents = 'none';
+      document.body.classList.remove('text-tool-active', 'image-tool-active');
+      document.body.style.cursor = '';
+      syncActiveToolButtonState('pointer');
+    }
+
+    function setToolbarExpanded(expanded) {
+      isToolbarExpanded = Boolean(expanded);
+      const optionsContainer = document.getElementById('toolbar-options');
+      if (optionsContainer) {
+        optionsContainer.classList.toggle('is-open', isToolbarExpanded);
+      }
+    }
+
+    function toggleToolbarMenu() {
+      if (!isLessonReaderActive) return;
+      setToolbarExpanded(!isToolbarExpanded);
+    }
+
+    function syncLessonToolsScope(active) {
+      isLessonReaderActive = Boolean(active);
+      const dock = document.getElementById('teacher-toolbar');
+      const menu = document.getElementById('teacher-nav-menu');
+      if (dock) dock.classList.toggle('is-hidden-dock', !active);
+      if (active && typeof resizeCanvas === 'function') {
+        requestAnimationFrame(() => resizeCanvas());
+      }
+      if (!active) {
+        setToolbarExpanded(false);
+        if (menu) menu.classList.add('is-hidden-menu');
+        activatePointerMode();
+      } else if (typeof resizeCanvas === 'function') {
+        requestAnimationFrame(() => resizeCanvas());
+      }
+    }
+
+    function toggleTeacherNavMenu() {
+      if (!isLessonReaderActive) return;
+      const menu = document.getElementById('teacher-nav-menu');
+      if (!menu) return;
+      menu.classList.toggle('is-hidden-menu');
+    }
+
+    if (typeof window.setTool === 'function') {
+      const originalSetTool = window.setTool;
+      window.setTool = function(tool) {
+        originalSetTool(tool);
+        syncActiveToolButtonState(tool);
+      };
+    }
+
+    function parseBookOverviewData(book) {
+      const rawDesc = String(book?.description || '');
+      let cards = Array.isArray(book?.overviewCards) ? JSON.parse(JSON.stringify(book.overviewCards)) : null;
+      const markerMatch = rawDesc.match(/<!--OVERVIEW_CARDS_JSON:([\s\S]*?)-->/);
+
+      if ((!cards || !cards.length) && markerMatch && markerMatch[1]) {
+        try {
+          const parsed = JSON.parse(decodeURIComponent(markerMatch[1]));
+          if (Array.isArray(parsed)) cards = parsed;
+        } catch (_) {}
+      }
+
+      const cleanDescription = rawDesc.replace(/<!--OVERVIEW_CARDS_JSON:[\s\S]*?-->/g, '').trim();
+      return {
+        cleanDescription,
+        cards: Array.isArray(cards) ? cards : []
+      };
+    }
+
+    function getSectionLabel(code) {
+      if (SECTION_FALLBACK_LABELS[code]) return SECTION_FALLBACK_LABELS[code];
+      if (typeof LESSON_SECTION_LABELS !== "undefined" && LESSON_SECTION_LABELS[code]) {
+        return LESSON_SECTION_LABELS[code];
+      }
+      return String(code || "").replace(/_/g, " ").toUpperCase();
+    }
+
+    function stripQuizCommentMarker(html) {
+      return String(html || '').replace(/<!--QUIZ_PARTS_JSON:[\s\S]*?-->/g, '');
+    }
+
+    function loadQuizPartsForLesson(lesson) {
+      if (Array.isArray(lesson?.quizParts) && lesson.quizParts.length) {
+        return JSON.parse(JSON.stringify(lesson.quizParts));
+      }
+      const rawQuizHtml = String(lesson?.sections?.QUIZ_PRACTICE || '');
+      const match = rawQuizHtml.match(/<!--QUIZ_PARTS_JSON:([\s\S]*?)-->/);
+      if (match && match[1]) {
+        try {
+          const parsed = JSON.parse(decodeURIComponent(match[1]));
+          if (Array.isArray(parsed)) return parsed;
+        } catch (_) {}
+      }
+      return [];
+    }
+
+    function extractYoutubeIdFromText(input) {
+      const raw = String(input || '').trim();
+      if (!raw) return '';
+      if (/^[A-Za-z0-9_-]{11}$/.test(raw)) return raw;
+      const match = raw.match(/(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[?&#/\s]|$)/i);
+      return match ? match[1] : '';
+    }
+
+    function normalizeHighResImageUrl(rawUrl) {
+      const src = String(rawUrl || '').trim();
+      if (!src) return '';
+      const driveIdMatch = src.match(/(?:drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=|thumbnail\?id=))([a-zA-Z0-9_-]{15,})/i);
+      if (driveIdMatch && driveIdMatch[1]) {
+        return `https://lh3.googleusercontent.com/d/${driveIdMatch[1]}=w1200`;
+      }
+      if (/googleusercontent\.com/i.test(src)) {
+        return src.replace(/=(?:s|w|h)\d+(?:-c)?$/i, '=w1200');
+      }
+      return src;
+    }
+
+    function extractImageFromHtml(htmlString) {
+      const raw = String(htmlString || '').trim();
+      if (!raw) return '';
+      const imgMatch = raw.match(/<img[^>]+src=["']([^"']+)["'][^>]*>/i);
+      if (imgMatch && imgMatch[1]) {
+        const src = normalizeHighResImageUrl(imgMatch[1]);
+        if (/^data:image\//i.test(src) || (/^https?:\/\//i.test(src) && !extractYoutubeIdFromText(src)) || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(src)) {
+          return src;
+        }
+      }
+      const urlMatch = raw.match(/(data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+|https?:\/\/[^\s"'<>]+\.(?:png|jpe?g|webp|gif)(?:\?[^\s"'<>]*)?)/i);
+      return urlMatch ? normalizeHighResImageUrl(urlMatch[1]) : '';
+    }
+
+    function buildYoutubeIframeHtml(videoId) {
+      const cleanId = extractYoutubeIdFromText(videoId);
+      if (!cleanId) return '';
+      return `
+        <div class="yt-embed-frame-wrap" data-youtube-id="${cleanId}">
+          <iframe
+            src="https://www.youtube-nocookie.com/embed/${cleanId}"
+            title="YouTube video player"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen
+          ></iframe>
+        </div>`;
+    }
+
+    function renderFormattedSectionHtml(rawHtml) {
+      const cleaned = stripQuizCommentMarker(rawHtml);
+      const sanitized = typeof LessonAPI !== "undefined" && typeof LessonAPI.sanitizeHtml === "function"
+        ? LessonAPI.sanitizeHtml(cleaned)
+        : cleaned;
+      const container = document.createElement('div');
+      container.innerHTML = sanitized;
+
+      const ytRegex = /(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[^\s<"'`]*)/gi;
+      const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+      const textNodes = [];
+      let node;
+      while ((node = walker.nextNode())) {
+        if (node.parentElement && node.parentElement.closest('iframe, script, style, textarea')) continue;
+        ytRegex.lastIndex = 0;
+        if (ytRegex.test(node.nodeValue || '')) {
+          textNodes.push(node);
+        }
+      }
+
+      textNodes.forEach(txtNode => {
+        const val = txtNode.nodeValue || '';
+        const frag = document.createDocumentFragment();
+        let lastIdx = 0;
+        ytRegex.lastIndex = 0;
+        let match;
+        while ((match = ytRegex.exec(val)) !== null) {
+          if (match.index > lastIdx) {
+            frag.appendChild(document.createTextNode(val.slice(lastIdx, match.index)));
+          }
+          const wrap = document.createElement('div');
+          wrap.innerHTML = buildYoutubeIframeHtml(match[1]);
+          if (wrap.firstElementChild) {
+            frag.appendChild(wrap.firstElementChild);
+          }
+          lastIdx = match.index + match[0].length;
+        }
+        if (lastIdx < val.length) {
+          frag.appendChild(document.createTextNode(val.slice(lastIdx)));
+        }
+        if (txtNode.parentNode) {
+          txtNode.parentNode.replaceChild(frag, txtNode);
+        }
+      });
+
+      return container.innerHTML;
+    }
+
+    function resolveLessonSequence(lesson, book) {
+      if (Array.isArray(lesson?.sequence) && lesson.sequence.length) {
+        return [...lesson.sequence];
+      }
+      if (Array.isArray(book?.sequence) && book.sequence.length) {
+        return [...book.sequence];
+      }
+      if (typeof DEFAULT_SEQUENCE !== "undefined" && Array.isArray(DEFAULT_SEQUENCE) && DEFAULT_SEQUENCE.length) {
+        return [...DEFAULT_SEQUENCE];
+      }
+      return [...FALLBACK_SEQUENCE];
+    }
+
+    function getLessonThumbnail(lesson, fallbackCover) {
+      const sections = lesson?.sections || {};
+      const warmupHtml = sections.WARM_UP || sections.warm_up || sections.warmup || '';
+      const warmupImg = extractImageFromHtml(warmupHtml);
+      if (warmupImg) return warmupImg;
+
+      const vocabHtml = sections.VOCABULARY || sections.vocabulary || '';
+      const vocabImg = extractImageFromHtml(vocabHtml);
+      if (vocabImg) return vocabImg;
+
+      if (lesson?.coverDataUrl) return normalizeHighResImageUrl(lesson.coverDataUrl);
+      if (lesson?.coverSrc) return normalizeHighResImageUrl(lesson.coverSrc);
+
+      const resources = Array.isArray(lesson?.resources) ? lesson.resources : [];
+      for (const r of resources) {
+        const src = normalizeHighResImageUrl(r.imageDataUrl || r.coverDataUrl || r.url || r.src || '');
+        if (/^data:image\//i.test(src) || (/^https?:\/\//i.test(src) && !extractYoutubeIdFromText(src))) {
+          return src;
+        }
+      }
+
+      return fallbackCover || 'images/bab.png';
+    }
+
+    function showLessonHoverTooltip(triggerEl, index) {
+      const lessons = currentBookData?.lessons || [];
+      const lesson = lessons[index];
+      const tooltip = document.getElementById('lesson-hover-tooltip');
+      if (!lesson || !tooltip || !triggerEl) return;
+
+      const bookCover = normalizeHighResImageUrl(currentBookData?.coverDataUrl || currentBookData?.coverSrc || 'images/bab.png');
+      const imgSrc = getLessonThumbnail(lesson, bookCover);
+      const tooltipImg = document.getElementById('lesson-tooltip-img');
+      tooltipImg.style.filter = 'none';
+      tooltipImg.style.imageRendering = 'auto';
+      tooltipImg.onerror = () => {
+        tooltipImg.onerror = null;
+        if (bookCover && tooltipImg.src !== bookCover) tooltipImg.src = bookCover;
+      };
+      tooltipImg.src = imgSrc;
+      tooltipImg.alt = lesson.title || 'Lesson preview';
+      document.getElementById('lesson-tooltip-title').textContent = lesson.title || 'Untitled Lesson';
+      document.getElementById('lesson-tooltip-summary').textContent = lesson.summary || 'Open this lesson topic to explore warm-up activities and exercises.';
+
+      const rect = triggerEl.getBoundingClientRect();
+      const tipWidth = Math.min(344, Math.max(200, window.innerWidth - 24));
+      tooltip.style.width = `${tipWidth}px`;
+      tooltip.classList.add('is-visible');
+      tooltip.setAttribute('aria-hidden', 'false');
+
+      const anchorX = rect.left + rect.width / 2;
+      const tipHeight = tooltip.offsetHeight || 275;
+      const arrowGap = 13;
+      const sideInset = 12;
+      const left = Math.max(sideInset, Math.min(anchorX - tipWidth / 2, window.innerWidth - tipWidth - sideInset));
+
+      const spaceAbove = rect.top - sideInset;
+      const spaceBelow = window.innerHeight - rect.bottom - sideInset;
+      const canFitAbove = spaceAbove >= tipHeight + arrowGap;
+      const canFitBelow = spaceBelow >= tipHeight + arrowGap;
+      let placement = canFitAbove || !canFitBelow ? 'above' : 'below';
+      let top = placement === 'above'
+        ? rect.top - tipHeight - arrowGap
+        : rect.bottom + arrowGap;
+      top = Math.max(sideInset, Math.min(top, window.innerHeight - tipHeight - sideInset));
+
+      const arrowLeft = Math.max(22, Math.min(anchorX - left, tipWidth - 22));
+      tooltip.dataset.placement = placement;
+      tooltip.style.setProperty('--arrow-left', `${arrowLeft}px`);
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${top}px`;
+    }
+
+    function hideLessonHoverTooltip() {
+      const tooltip = document.getElementById('lesson-hover-tooltip');
+      if (!tooltip) return;
+      tooltip.classList.remove('is-visible');
+      tooltip.setAttribute('aria-hidden', 'true');
+    }
+
+    async function loadBook() {
+      if (!requestedBookKey) {
+        showError('No book was selected. Return to the Lesson Library and choose a book.');
+        return;
+      }
+      const role = String(localStorage.getItem('role') || localStorage.getItem('userRole') || '1').toLowerCase();
+      const isPrivileged = ['2', '3', 'admin', 'teacher'].includes(role);
+      const isStudentAccount = !isPrivileged;
+      const targetBookSlug = LessonAPI.slugify(requestedBookKey);
+      const rawTokens = (localStorage.getItem('books') || '').split(/[,|\n]+/).map(t => t.trim()).filter(Boolean);
+      const hasAllBooksFlag = isPrivileged || rawTokens.some(t => t.toUpperCase() === '*ALL_BOOKS*');
+      const fullBookSlugs = new Set();
+      const scopedLessonIds = new Set();
+
+      rawTokens.forEach(token => {
+        if (token.toUpperCase() === '*ALL_BOOKS*') return;
+        if (token.includes(':')) {
+          const parts = token.split(':');
+          const bSlug = LessonAPI.slugify(parts[0]);
+          const lId = parts.slice(1).join(':').trim();
+          if (bSlug === targetBookSlug && lId) scopedLessonIds.add(lId);
+        } else {
+          const bSlug = LessonAPI.slugify(token);
+          if (bSlug) fullBookSlugs.add(bSlug);
+        }
+      });
+
+      if (isStudentAccount) {
+        const libLink = document.getElementById('lesson-library-back-link');
+        if (libLink) libLink.classList.add('hidden');
+        document.querySelectorAll('a, button').forEach(el => {
+          const txt = (el.textContent || '').trim().toLowerCase();
+          if (txt === 'lesson library') el.classList.add('hidden');
+        });
+      }
+
+      const hasWholeBook = hasAllBooksFlag || fullBookSlugs.has(targetBookSlug);
+      const isLessonOnlyStudent = isStudentAccount && !hasWholeBook && scopedLessonIds.size > 0;
+
+      if (!hasWholeBook && scopedLessonIds.size === 0) {
+        showError('This book is not assigned to your account. Please contact your teacher or administrator for access.');
+        return;
+      }
+
+      try {
+        const result = await LessonAPI.getBookData(requestedBookKey);
+        if (!result || result.status !== 'success') throw new Error(result?.message || 'Book not found.');
+        currentBookData = result.book;
+        if (isLessonOnlyStudent && Array.isArray(currentBookData.lessons)) {
+          currentBookData.lessons = currentBookData.lessons.filter(l => {
+            const lid = String(l.id || '').trim().toLowerCase();
+            const ltitle = LessonAPI.slugify(l.title || '');
+            return Array.from(scopedLessonIds).some(target => {
+              const tRaw = String(target || '').trim().toLowerCase();
+              const tSlug = LessonAPI.slugify(target || '');
+              return (tRaw && lid === tRaw) || (tSlug && (lid === tSlug || ltitle === tSlug));
+            });
+          });
+        }
+        renderBook();
+        if (isLessonOnlyStudent) {
+          ['back-to-overview-btn', 'top-lesson-select', 'previous-lesson', 'next-lesson', 'bottom-previous-lesson', 'bottom-next-lesson', 'lesson-library-back-link'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('hidden');
+          });
+          document.querySelectorAll('button, a').forEach(el => {
+            const txt = (el.textContent || '').trim().toLowerCase();
+            if (txt === 'all topics' || txt.includes('book overview') || txt.includes('previous topic') || txt.includes('next topic') || txt === 'lesson library') {
+              el.classList.add('hidden');
+            }
+          });
+          if (Array.isArray(currentBookData.lessons) && currentBookData.lessons.length > 0) {
+            openLessonFromOverview(0, false);
+          }
+        } else {
+          const currentLessonParam = new URLSearchParams(window.location.search).get('lessonId') || requestedLessonId;
+          if (currentLessonParam && Array.isArray(currentBookData.lessons) && currentBookData.lessons.length > 0) {
+            const matchedIdx = findLessonIndexById(currentBookData.lessons, currentLessonParam);
+            if (matchedIdx >= 0) {
+              openLessonFromOverview(matchedIdx, false);
+            }
+          }
+        }
+      } catch (error) {
+        showError(error.message);
+      }
+    }
+
+    function renderBook() {
+      const book = currentBookData;
+      const { cleanDescription, cards } = parseBookOverviewData(book);
+      const cover = book.coverDataUrl || book.coverSrc || 'images/bab.png';
+      const lessons = Array.isArray(book.lessons) ? book.lessons : [];
+
+      document.title = `BAB - ESL ${book.title}`;
+      document.getElementById('viewer-loading').classList.add('hidden');
+
+      document.getElementById('top-book-meta').classList.remove('hidden');
+      document.getElementById('top-book-cover').src = cover;
+      document.getElementById('top-book-title').textContent = book.title || 'Untitled Book';
+      document.getElementById('top-book-category-pill').textContent = book.category || 'Foundation Skills';
+
+      const topSelect = document.getElementById('top-lesson-select');
+      if (topSelect) {
+        topSelect.innerHTML = lessons.map((l, idx) =>
+          `<option value="${idx}">${String(idx + 1).padStart(2, '0')}. ${LessonAPI.escapeHtml(l.title || 'Untitled Lesson')}</option>`
+        ).join('');
+      }
+
+      document.getElementById('overview-book-cover').src = cover;
+      document.getElementById('overview-book-cover').alt = book.title || 'Book Cover';
+      document.getElementById('overview-book-category').textContent = book.category || 'Foundation Skills';
+      document.getElementById('overview-book-title').textContent = book.title || 'Untitled Book';
+      const descEl = document.getElementById('overview-book-description');
+      descEl.textContent = cleanDescription;
+      descEl.classList.toggle('hidden', !cleanDescription);
+
+      renderOverviewCards(cards);
+
+      document.getElementById('overview-lesson-count').textContent = `${lessons.length} lesson${lessons.length === 1 ? '' : 's'}`;
+      const contentsList = document.getElementById('overview-contents-list');
+      const noLessonsBox = document.getElementById('overview-no-lessons');
+
+      if (!lessons.length) {
+        contentsList.innerHTML = '';
+        noLessonsBox.classList.remove('hidden');
+      } else {
+        noLessonsBox.classList.add('hidden');
+        contentsList.innerHTML = lessons.map((lesson, index) => {
+          const thumb = getLessonThumbnail(lesson, cover);
+          const numStr = String(index + 1).padStart(2, '0');
+          return `
+            <li class="flex items-center gap-3 sm:gap-4 w-full min-w-0 relative transition-all">
+              <span class="font-mono font-bold text-neutral text-lg sm:text-xl w-7 shrink-0 text-center">${numStr}</span>
+              <div class="flex-1 min-w-0 relative">
+                <button type="button"
+                  onclick="hideLessonHoverTooltip(); openLessonFromOverview(${index})"
+                  onmouseenter="showLessonHoverTooltip(this, ${index})"
+                  onfocus="showLessonHoverTooltip(this, ${index})"
+                  onmouseleave="hideLessonHoverTooltip()"
+                  onblur="hideLessonHoverTooltip()"
+                  class="button-class card-row flex items-center justify-between p-3 sm:p-4 bg-base-200/80 border border-base-300/60 rounded-2xl hover:bg-base-200 hover:border-primary/40 transition-all w-full gap-3 min-w-0 text-left">
+                  <div class="flex items-center gap-3.5 min-w-0 flex-1">
+                    <img src="${LessonAPI.escapeHtml(thumb)}" alt="${LessonAPI.escapeHtml(lesson.title)}" class="btn-thumb w-12 h-12 sm:w-14 sm:h-14 object-cover rounded-xl shrink-0 bg-base-100 border border-base-300/60" loading="eager" decoding="async" style="filter:none;image-rendering:auto;">
+                    <div class="btn-text-content flex flex-col min-w-0 flex-1 pr-2">
+                      <span class="btn-title font-bold text-sm sm:text-base truncate">${LessonAPI.escapeHtml(lesson.title || 'Untitled Lesson')}</span>
+                      <span class="btn-target text-xs sm:text-sm text-base-content/65 truncate mt-0.5">${LessonAPI.escapeHtml(lesson.summary || 'Click to open lesson topic')}</span>
+                    </div>
+                  </div>
+                  <div class="btn btn-circle btn-sm sm:btn-md btn-neutral text-white shrink-0 shadow-xs">
+                    <i class="fa-solid fa-play text-xs ml-0.5"></i>
+                  </div>
+                </button>
+              </div>
+            </li>`;
+        }).join('');
+      }
+
+      if (requestedLessonId && lessons.length) {
+        const foundIdx = lessons.findIndex(l => l.id === requestedLessonId);
+        if (foundIdx >= 0) {
+          openLessonFromOverview(foundIdx, false);
+          return;
+        }
+      }
+
+      showBookOverview(false);
+    }
+
+    function renderOverviewCards(cards) {
+      const grid = document.getElementById('overview-cards-grid');
+      if (!Array.isArray(cards) || !cards.length) {
+        grid.innerHTML = '';
+        grid.classList.add('hidden');
+        return;
+      }
+
+      grid.classList.remove('hidden');
+      grid.innerHTML = cards.map(card => {
+        const iconClass = LessonAPI.escapeHtml(card.icon || 'fa-bullseye');
+        const iconColor = LessonAPI.escapeHtml(card.iconColor || 'text-primary');
+        const title = LessonAPI.escapeHtml(card.title || '');
+        const subtitle = String(card.subtitle || '').trim();
+        const bullets = Array.isArray(card.bullets) ? card.bullets.filter(b => String(b || '').trim()) : [];
+        const calloutTitle = String(card.calloutTitle || '').trim();
+        const calloutLines = Array.isArray(card.calloutLines) ? card.calloutLines.filter(l => String(l || '').trim()) : [];
+        const hasCallout = Boolean(calloutTitle || calloutLines.length);
+
+        return `
+          <div class="card bg-base-100 border border-base-300 shadow-sm p-6 sm:p-7 flex flex-col justify-between rounded-2xl">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold mb-3 flex items-center gap-2.5">
+                <i class="fa-solid ${iconClass} ${iconColor}"></i>
+                <span>${title}</span>
+              </h2>
+              ${subtitle ? `<p class="text-xs sm:text-sm text-base-content/70 mb-4 leading-relaxed">${LessonAPI.escapeHtml(subtitle)}</p>` : ''}
+              ${bullets.length ? `
+                <ul class="list-disc list-inside space-y-2 text-sm text-base-content/80 ${hasCallout ? 'mb-4' : ''}">
+                  ${bullets.map(b => `<li>${LessonAPI.escapeHtml(b)}</li>`).join('')}
+                </ul>` : ''}
+            </div>
+            ${hasCallout ? `
+              <div class="bg-base-200/80 border border-base-300/60 p-4 rounded-xl text-xs sm:text-sm space-y-1.5 mt-auto">
+                ${calloutTitle ? `<p class="font-semibold text-base-content">${LessonAPI.escapeHtml(calloutTitle)}</p>` : ''}
+                ${calloutLines.map(line => `<p class="${calloutTitle ? 'text-base-content/80' : 'font-bold text-base-content'}">${LessonAPI.escapeHtml(line)}</p>`).join('')}
+              </div>` : ''}
+          </div>`;
+      }).join('');
+    }
+
+    function getLessonUniqueId(lesson, index) {
+      const explicitId = String(lesson?.id || lesson?.lessonId || lesson?.slug || '').trim();
+      if (explicitId) return explicitId;
+      const slugTitle = typeof LessonAPI !== 'undefined' && typeof LessonAPI.slugify === 'function'
+        ? LessonAPI.slugify(lesson?.title || '')
+        : '';
+      return slugTitle ? `${index + 1}-${slugTitle}` : `lesson-${index + 1}`;
+    }
+
+    function persistActiveLessonInUrl(index) {
+      const lessons = currentBookData?.lessons || [];
+      const lesson = lessons[index];
+      if (!lesson) return;
+      const lid = getLessonUniqueId(lesson, index);
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('lessonId', lid);
+        window.history.replaceState({ bookKey: requestedBookKey, lessonId: lid, index }, '', url.toString());
+      } catch (_) {}
+    }
+
+    function clearActiveLessonFromUrl() {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('lessonId');
+        window.history.replaceState({ bookKey: requestedBookKey }, '', url.toString());
+      } catch (_) {}
+    }
+
+    function findLessonIndexById(lessons, targetId) {
+      if (!Array.isArray(lessons) || !targetId) return -1;
+      const rawTarget = String(targetId).trim().toLowerCase();
+      const slugTarget = typeof LessonAPI !== 'undefined' && typeof LessonAPI.slugify === 'function'
+        ? LessonAPI.slugify(targetId)
+        : '';
+
+      return lessons.findIndex((lesson, idx) => {
+        const uniqueId = getLessonUniqueId(lesson, idx).toLowerCase();
+        const rawId = String(lesson?.id || lesson?.lessonId || '').trim().toLowerCase();
+        const slugId = typeof LessonAPI !== 'undefined' && typeof LessonAPI.slugify === 'function'
+          ? LessonAPI.slugify(uniqueId)
+          : uniqueId;
+        return (
+          uniqueId === rawTarget ||
+          (rawId && rawId === rawTarget) ||
+          (slugTarget && (slugId === slugTarget || uniqueId === slugTarget))
+        );
+      });
+    }
+
+    function showBookOverview(scroll = true) {
+      hideLessonHoverTooltip();
+      syncLessonToolsScope(false);
+      clearActiveLessonFromUrl();
+      document.getElementById('lesson-reader-view').classList.add('hidden');
+      document.getElementById('book-overview-view').classList.remove('hidden');
+      document.getElementById('top-reader-controls').classList.add('hidden');
+      if (scroll) scrollToTopSmooth();
+    }
+
+    function openLessonFromOverview(index, scroll = true) {
+      hideLessonHoverTooltip();
+      const lessons = currentBookData?.lessons || [];
+      if (!lessons.length) return;
+      activeLessonIndex = Math.max(0, Math.min(index, lessons.length - 1));
+      persistActiveLessonInUrl(activeLessonIndex);
+
+      document.getElementById('book-overview-view').classList.add('hidden');
+      document.getElementById('lesson-reader-view').classList.remove('hidden');
+      document.getElementById('top-reader-controls').classList.remove('hidden');
+      syncLessonToolsScope(true);
+
+      renderLesson();
+      if (scroll) scrollToTopSmooth();
+    }
+
+    function selectLesson(index) {
+      activeLessonIndex = index;
+      persistActiveLessonInUrl(activeLessonIndex);
+      if (typeof clearCanvas === 'function') clearCanvas();
+      renderLesson();
+      scrollToTopSmooth();
+    }
+
+    function moveLesson(direction) {
+      const next = activeLessonIndex + direction;
+      if (next < 0 || next >= currentBookData.lessons.length) return;
+      selectLesson(next);
+    }
+
+    function renderLesson() {
+      const book = currentBookData;
+      const lesson = book.lessons[activeLessonIndex];
+
+      const navTopSelect = document.getElementById('top-lesson-select');
+      if (navTopSelect) navTopSelect.value = String(activeLessonIndex);
+      const isFirst = activeLessonIndex === 0;
+      const isLast = activeLessonIndex === book.lessons.length - 1;
+      document.getElementById('previous-lesson').disabled = isFirst;
+      document.getElementById('next-lesson').disabled = isLast;
+      document.getElementById('bottom-previous-lesson').disabled = isFirst;
+      document.getElementById('bottom-next-lesson').disabled = isLast;
+
+      document.getElementById('lesson-category-badge').textContent = lesson.category || book.category || 'Core Skills';
+      document.getElementById('lesson-title').textContent = lesson.title || 'Untitled lesson';
+      const summaryEl = document.getElementById('lesson-summary');
+      summaryEl.textContent = lesson.summary || '';
+      summaryEl.classList.toggle('hidden', !lesson.summary);
+
+      activeQuizParts = loadQuizPartsForLesson(lesson);
+
+      const orderedKeys = resolveLessonSequence(lesson, book);
+      const extraSectionKeys = Object.keys(lesson.sections || {}).filter(key => !orderedKeys.includes(key));
+      const sequence = [...orderedKeys, ...extraSectionKeys];
+
+      const holder = document.getElementById('lesson-sections');
+      const navList = document.getElementById('teacher-nav-list');
+      const lessonResources = Array.isArray(lesson.resources) ? lesson.resources : [];
+
+      const populated = sequence.filter(section => {
+        const renderedText = renderFormattedSectionHtml(lesson.sections?.[section] || '');
+        const hasText = Boolean(renderedText.replace(/<[^>]*>/g, '').trim()) || renderedText.includes('<img') || renderedText.includes('<iframe');
+        const hasResources = section === 'RESOURCES' && lessonResources.length > 0;
+        const hasQuiz = section === 'QUIZ_PRACTICE' && activeQuizParts.length > 0;
+        return hasText || hasResources || hasQuiz;
+      });
+
+      if (!populated.length) {
+        holder.innerHTML = '<div class="rounded-2xl border border-dashed border-base-300 p-10 text-center text-sm text-base-content/50">This lesson has no content yet.</div>';
+        if (navList) navList.innerHTML = '<div class="text-xs text-slate-400 py-2">No sections available</div>';
+        return;
+      }
+
+      if (navList) {
+        navList.innerHTML = populated.map((section, index) => {
+          const secId = `lesson-sec-${index}`;
+          const icon = SECTION_ICONS[section] || 'fa-circle-dot';
+          const iconColor = SECTION_ICON_COLORS[section] || 'text-blue-500';
+          const roman = toRoman(index + 1);
+          const label = getSectionLabel(section);
+          return `
+            <button type="button" class="teacher-nav-link" onclick="scrollToSection('${secId}'); toggleTeacherNavMenu();">
+              <i class="fa-solid ${icon} ${iconColor} w-4 text-center shrink-0"></i>
+              <span class="truncate">${roman}. ${LessonAPI.escapeHtml(label)}</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      holder.innerHTML = populated.map((section, index) => {
+        const secId = `lesson-sec-${index}`;
+        const textContent = renderFormattedSectionHtml(lesson.sections?.[section] || '');
+        const hasVisibleText = Boolean(textContent.replace(/<[^>]*>/g, '').trim()) || textContent.includes('<img') || textContent.includes('<iframe');
+        const resourceContent = section === 'RESOURCES' ? renderLessonResources(lessonResources) : '';
+        const quizContent = (section === 'QUIZ_PRACTICE' && activeQuizParts.length > 0)
+          ? `<div id="viewer-quiz-container" class="space-y-4"></div>`
+          : '';
+        const icon = SECTION_ICONS[section] || 'fa-circle-dot';
+        const roman = toRoman(index + 1);
+
+        return `
+          <section id="${secId}" class="space-y-4 scroll-mt-24">
+            <div class="flex items-center gap-2.5 border-b border-base-200 pb-3">
+              <i class="fa-solid ${icon} text-blue-600 text-base"></i>
+              <h3 class="text-sm sm:text-base font-extrabold uppercase tracking-wide text-blue-600">
+                ${roman}. ${LessonAPI.escapeHtml(getSectionLabel(section))}
+              </h3>
+            </div>
+            ${hasVisibleText ? `<div class="lesson-content text-sm sm:text-base">${textContent}</div>` : ''}
+            ${resourceContent ? `<div>${resourceContent}</div>` : ''}
+            ${quizContent ? `<div>${quizContent}</div>` : ''}
+          </section>`;
+      }).join('');
+
+      if (activeQuizParts.length > 0 && document.getElementById('viewer-quiz-container')) {
+        renderViewerQuiz();
+      }
+      populated.forEach((section, index) => {
+        initListeningActivityController(section, `lesson-sec-${index}`);
+      });
+
+      if (typeof resizeCanvas === 'function') {
+        requestAnimationFrame(() => resizeCanvas());
+      }
+    }
+
+    function renderLessonResources(resources) {
+      const valid = resources.filter(resource => {
+        const vid = extractYoutubeIdFromText(resource.videoId || resource.videoUrl || resource.url || '');
+        if (resource.type === 'youtube' || vid) return Boolean(vid);
+        const imgSrc = String(resource.imageDataUrl || resource.url || '').trim();
+        return /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(imgSrc) || /^https?:\/\//i.test(imgSrc);
+      });
+      if (!valid.length) return '';
+      return `<div class="lesson-resource-grid">${valid.map(resource => {
+        const vid = extractYoutubeIdFromText(resource.videoId || resource.videoUrl || resource.url || '');
+        const isVideo = resource.type === 'youtube' || Boolean(vid);
+        const title = LessonAPI.escapeHtml(resource.title || (isVideo ? 'Video resource' : 'Image resource'));
+        const description = resource.description ? `<p>${LessonAPI.escapeHtml(resource.description)}</p>` : '';
+        const imgSrc = String(resource.imageDataUrl || resource.url || '').trim();
+        const media = isVideo
+          ? `<iframe src="https://www.youtube-nocookie.com/embed/${LessonAPI.escapeHtml(vid)}" title="${title}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`
+          : `<img src="${LessonAPI.escapeHtml(imgSrc)}" alt="${title}" loading="lazy">`;
+        return `<article class="lesson-resource-card"><div class="lesson-resource-media">${media}</div><div class="lesson-resource-copy"><h4>${title}</h4>${description}</div></article>`;
+      }).join('')}</div>`;
+    }
+
+    function escQuiz(s) {
+      return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function scrambleWord(word) {
+      const cleanWords = String(word || '')
+        .trim()
+        .toUpperCase()
+        .split(/\s+/)
+        .map(w => w.replace(/[^A-Z0-9]/g, ''))
+        .filter(Boolean);
+
+      if (cleanWords.length > 1) {
+        return cleanWords.flatMap(w => scrambleSingleWordLetters(w));
+      }
+      return scrambleSingleWordLetters(cleanWords[0] || word);
+    }
+
+    let listeningTtsParts = [];
+    let listeningTtsIndex = 0;
+    let listeningTtsState = 'stopped';
+    let listeningCompletedSet = new Set();
+    let listeningCurrentUtterance = null;
+    let listeningCharOffset = 0;
+    let listeningIgnoreEnd = false;
+
+    function parseCharacterTurn(rawLine) {
+      const cleaned = String(rawLine || '').replace(/\u00a0/g, ' ').trim();
+      const match = cleaned.match(/^([A-Za-z][A-Za-z0-9 .'-]{0,30}?)\s*:\s*(.+)$/);
+      if (match) {
+        return {
+          character: match[1].trim(),
+          dialogue: match[2].trim(),
+          formattedHtml: `<span class="listening-dialogue-speaker">${escQuiz(match[1].trim())}:</span> ${escQuiz(match[2].trim())}`
+        };
+      }
+      return {
+        character: 'Narrator',
+        dialogue: cleaned,
+        formattedHtml: escQuiz(cleaned)
+      };
+    }
+
+    function refreshListeningStatusUI() {
+      listeningTtsParts.forEach((part, idx) => {
+        const row = document.getElementById(`lv-part-${idx}`);
+        const badge = document.getElementById(`lv-badge-${idx}`);
+        if (!row || !badge) return;
+
+        row.classList.remove('is-reading-now', 'is-already-read');
+        badge.className = 'hidden listening-status-badge';
+        badge.textContent = '';
+
+        if (listeningTtsState !== 'stopped' && idx === listeningTtsIndex) {
+          row.classList.add('is-reading-now');
+          badge.className = 'listening-status-badge badge-reading-now';
+          badge.textContent = listeningTtsState === 'paused'
+            ? `Paused • ${part.character}`
+            : `Reading Now • ${part.character}`;
+        } else if (listeningCompletedSet.has(idx)) {
+          row.classList.add('is-already-read');
+          badge.className = 'listening-status-badge badge-already-read';
+          badge.textContent = 'Already Read';
+        }
+      });
+
+      const currentBanner = document.getElementById('lv-current-part-indicator');
+      if (currentBanner) {
+        if (listeningTtsState === 'stopped') {
+          currentBanner.textContent = `Current Part: None (${listeningCompletedSet.size}/${listeningTtsParts.length} Read)`;
+        } else {
+          const activeItem = listeningTtsParts[listeningTtsIndex];
+          const actionText = listeningTtsState === 'paused' ? 'Paused on' : 'Reading';
+          currentBanner.textContent = `${actionText} Part ${listeningTtsIndex + 1} (${activeItem ? activeItem.character : ''}) • ${listeningCompletedSet.size}/${listeningTtsParts.length} Already Read`;
+        }
+      }
+    }
+
+    function updateTtsControlButtons() {
+      const playBtn = document.getElementById('lv-btn-play');
+      const pauseBtn = document.getElementById('lv-btn-pause');
+      if (playBtn) {
+        playBtn.innerHTML = listeningTtsState === 'paused'
+          ? '<i class="fa-solid fa-play mr-1"></i>Resume'
+          : '<i class="fa-solid fa-play mr-1"></i>Play';
+      }
+      if (pauseBtn) {
+        pauseBtn.disabled = listeningTtsState !== 'playing';
+        pauseBtn.classList.toggle('opacity-50', listeningTtsState !== 'playing');
+      }
+    }
+
+    function speakListeningPartAt(idx, startOffset = 0) {
+      if (typeof speechSynthesis === 'undefined') return;
+      if (idx >= listeningTtsParts.length) {
+        listeningTtsState = 'stopped';
+        listeningCharOffset = 0;
+        refreshListeningStatusUI();
+        updateTtsControlButtons();
+        return;
+      }
+
+      listeningTtsIndex = idx;
+      listeningTtsState = 'playing';
+      listeningCharOffset = startOffset;
+      refreshListeningStatusUI();
+      updateTtsControlButtons();
+
+      const item = listeningTtsParts[idx];
+      document.getElementById(`lv-part-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+      const fullDialogue = String(item.dialogue || '');
+      const textToSpeak = startOffset > 0 && startOffset < fullDialogue.length
+        ? fullDialogue.slice(startOffset)
+        : fullDialogue;
+
+      const voices = speechSynthesis.getVoices() || [];
+      const voiceSelect = document.getElementById(`lv-voice-char-${item.charIndex}`);
+      const utterance = new SpeechSynthesisUtterance(textToSpeak);
+      listeningCurrentUtterance = utterance;
+      if (voiceSelect && voices[voiceSelect.value]) {
+        utterance.voice = voices[voiceSelect.value];
+      }
+
+      utterance.onboundary = (event) => {
+        if (listeningCurrentUtterance !== utterance || listeningTtsState !== 'playing') return;
+        if (typeof event.charIndex === 'number') {
+          listeningCharOffset = startOffset + event.charIndex;
+        }
+      };
+
+      utterance.onend = () => {
+        if (listeningIgnoreEnd || listeningCurrentUtterance !== utterance) return;
+        if (listeningTtsState !== 'playing') return;
+        listeningCharOffset = 0;
+        listeningCompletedSet.add(idx);
+        speakListeningPartAt(idx + 1, 0);
+      };
+
+      utterance.onerror = (ev) => {
+        if (listeningIgnoreEnd || listeningCurrentUtterance !== utterance) return;
+        if (ev && (ev.error === 'interrupted' || ev.error === 'canceled')) return;
+        if (listeningTtsState !== 'playing') return;
+        listeningCharOffset = 0;
+        listeningCompletedSet.add(idx);
+        speakListeningPartAt(idx + 1, 0);
+      };
+
+      listeningIgnoreEnd = true;
+      speechSynthesis.cancel();
+      setTimeout(() => {
+        listeningIgnoreEnd = false;
+        if (listeningTtsState === 'playing' && listeningCurrentUtterance === utterance) {
+          speechSynthesis.speak(utterance);
+        }
+      }, 30);
+    }
+
+    function playListeningVoiceController() {
+      if (typeof speechSynthesis === 'undefined' || !listeningTtsParts.length) return;
+      if (listeningTtsState === 'paused') {
+        speakListeningPartAt(listeningTtsIndex, listeningCharOffset);
+        return;
+      }
+      if (listeningTtsState === 'playing') return;
+      if (listeningCompletedSet.size >= listeningTtsParts.length) {
+        listeningCompletedSet.clear();
+        listeningTtsIndex = 0;
+        listeningCharOffset = 0;
+      }
+      speakListeningPartAt(listeningTtsIndex, listeningCharOffset);
+    }
+
+    function pauseListeningVoiceController() {
+      if (typeof speechSynthesis === 'undefined') return;
+      if (listeningTtsState === 'playing') {
+        listeningTtsState = 'paused';
+        listeningIgnoreEnd = true;
+        try { speechSynthesis.pause(); } catch (_) {}
+        try { speechSynthesis.cancel(); } catch (_) {}
+        refreshListeningStatusUI();
+        updateTtsControlButtons();
+      }
+    }
+
+    function stopListeningVoiceController() {
+      listeningIgnoreEnd = true;
+      if (typeof speechSynthesis !== 'undefined') {
+        try { speechSynthesis.cancel(); } catch (_) {}
+      }
+      listeningTtsState = 'stopped';
+      listeningTtsIndex = 0;
+      listeningCharOffset = 0;
+      listeningCurrentUtterance = null;
+      refreshListeningStatusUI();
+      updateTtsControlButtons();
+    }
+
+    function extractAllLinesFromListeningNode(rootEl) {
+      const lines = [];
+      function walk(node) {
+        if (!node) return;
+        if (node.nodeType === Node.TEXT_NODE) {
+          const parts = String(node.nodeValue || '').split(/\r?\n/);
+          parts.forEach(p => {
+            const t = p.replace(/\u00a0/g, ' ').trim();
+            if (t) lines.push(t);
+          });
+          return;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return;
+        const tag = node.tagName.toUpperCase();
+        if (['SCRIPT', 'STYLE', 'IFRAME', 'VIDEO', 'IMG', 'BR'].includes(tag)) return;
+
+        const isBlock = ['P', 'DIV', 'LI', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'TR', 'SECTION', 'ARTICLE'].includes(tag);
+        if (isBlock) {
+          const hasNestedBlocks = Boolean(node.querySelector('p, div, li, blockquote, h1, h2, h3, h4, tr'));
+          if (!hasNestedBlocks) {
+            const clone = node.cloneNode(true);
+            clone.querySelectorAll('script, style, iframe, video, img').forEach(el => el.remove());
+            clone.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
+            const text = (clone.textContent || '').replace(/\u00a0/g, ' ');
+            text.split(/\r?\n/).forEach(part => {
+              const trimmed = part.trim();
+              if (trimmed) lines.push(trimmed);
+            });
+            return;
+          }
+        }
+
+        Array.from(node.childNodes).forEach(child => walk(child));
+      }
+
+      walk(rootEl);
+      return lines.filter((line, idx) => idx === 0 || line !== lines[idx - 1]);
+    }
+
+    function initListeningActivityController(sectionKey, secId) {
+      if (sectionKey !== 'LISTENING_ACTIVITY') return;
+      const sectionEl = document.getElementById(secId);
+      const contentEl = sectionEl?.querySelector('.lesson-content');
+      if (!sectionEl || !contentEl || sectionEl.querySelector('.listening-voice-panel')) return;
+
+      const existingWraps = Array.from(contentEl.querySelectorAll('.yt-embed-frame-wrap')).map(el => el.outerHTML);
+      const standaloneMedia = Array.from(contentEl.querySelectorAll('img, iframe, video'))
+        .filter(el => !el.closest('.yt-embed-frame-wrap'))
+        .map(el => {
+          if (el.tagName === 'IFRAME') {
+            return `<div class="yt-embed-frame-wrap">${el.outerHTML}</div>`;
+          }
+          return el.outerHTML;
+        });
+      const preservedMedia = [...existingWraps, ...standaloneMedia];
+
+      const clone = contentEl.cloneNode(true);
+      clone.querySelectorAll('.yt-embed-frame-wrap, img, iframe, video, script, style').forEach(el => el.remove());
+
+      const rawLines = extractAllLinesFromListeningNode(clone);
+      const parsedTurns = rawLines.map(parseCharacterTurn).filter(t => t && t.dialogue);
+      if (!parsedTurns.length && !preservedMedia.length) return;
+
+      const uniqueCharacters = Array.from(new Set(parsedTurns.map(t => t.character)));
+      const voices = (typeof speechSynthesis !== 'undefined' ? speechSynthesis.getVoices() : []) || [];
+
+      listeningTtsParts = parsedTurns.map((t, idx) => ({
+        ...t,
+        index: idx,
+        charIndex: uniqueCharacters.indexOf(t.character)
+      }));
+      listeningTtsIndex = 0;
+      listeningTtsState = 'stopped';
+      listeningCompletedSet = new Set();
+
+      const panel = document.createElement('div');
+      panel.className = 'listening-voice-panel';
+      panel.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-blue-700">Voice Controller</span>
+            <span id="lv-current-part-indicator" class="badge badge-outline badge-sm font-bold">Current Part: None (0/${listeningTtsParts.length} Read)</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="lv-btn-play" class="btn btn-xs bg-blue-600 hover:bg-blue-700 text-white border-0" onclick="playListeningVoiceController()"><i class="fa-solid fa-play mr-1"></i>Play</button>
+            <button type="button" id="lv-btn-pause" class="btn btn-xs bg-amber-500 hover:bg-amber-600 text-white border-0 opacity-50" disabled onclick="pauseListeningVoiceController()"><i class="fa-solid fa-pause mr-1"></i>Pause</button>
+            <button type="button" id="lv-btn-stop" class="btn btn-xs bg-slate-700 hover:bg-slate-800 text-white border-0" onclick="stopListeningVoiceController()"><i class="fa-solid fa-stop mr-1"></i>Stop</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          ${uniqueCharacters.map((charName, cIdx) => `
+            <label class="flex items-center gap-1.5 text-xs font-extrabold">
+              <span class="listening-dialogue-speaker" style="font-size: 0.85rem;">${escQuiz(charName)}:</span>
+              <select id="lv-voice-char-${cIdx}" class="select select-bordered select-xs font-normal">
+                ${voices.length
+                  ? voices.map((v, vIdx) => `<option value="${vIdx}" ${vIdx === cIdx % voices.length ? 'selected' : ''}>${escQuiz(v.name)}</option>`).join('')
+                  : `<option value="0">Default System Voice</option>`
+                }
+              </select>
+            </label>
+          `).join('')}
+        </div>
+      `;
+
+      const mediaBlockHtml = preservedMedia.length ? `<div class="space-y-3 mb-4">${preservedMedia.join('')}</div>` : '';
+      const dialoguesBlockHtml = listeningTtsParts.length ? `
+        <div class="space-y-1">
+          ${listeningTtsParts.map((t, idx) => `
+            <div id="lv-part-${idx}" class="listening-part-line flex items-center justify-between gap-3">
+              <div class="leading-relaxed">${t.formattedHtml}</div>
+              <span id="lv-badge-${idx}" class="hidden listening-status-badge"></span>
+            </div>
+          `).join('')}
+        </div>` : '';
+
+      contentEl.innerHTML = `${mediaBlockHtml}${dialoguesBlockHtml}`;
+      if (listeningTtsParts.length) {
+        const dialoguesEl = contentEl.lastElementChild;
+        contentEl.insertBefore(panel, dialoguesEl);
+      } else if (preservedMedia.length) {
+        contentEl.appendChild(panel);
+      }
+
+      refreshListeningStatusUI();
+    }
+
+    function shuffleArrayCopy(arr) {
+      const copy = Array.isArray(arr) ? [...arr] : [];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function scrambleSingleWordLetters(word) {
+      const letters = String(word || '').toUpperCase().replace(/[^A-Z0-9]/g, '').split('');
+      if (letters.length <= 1) return letters;
+      let shuffled = shuffleArrayCopy(letters);
+      let guard = 0;
+      while (shuffled.join('') === letters.join('') && new Set(letters).size > 1 && guard < 10) {
+        shuffled = shuffleArrayCopy(letters);
+        guard++;
+      }
+      if (shuffled.join('') === letters.join('') && new Set(letters).size > 1) {
+        shuffled.push(shuffled.shift());
+      }
+      return shuffled;
+    }
+
+    function shuffleScrambleTiles(letters, answer) {
+      const cleanWords = String(answer || '')
+        .trim()
+        .toUpperCase()
+        .split(/\s+/)
+        .map(w => w.replace(/[^A-Z0-9]/g, ''))
+        .filter(Boolean);
+
+      if (cleanWords.length > 0) {
+        return cleanWords.flatMap(word => scrambleSingleWordLetters(word));
+      }
+
+      const base = Array.isArray(letters) && letters.length ? [...letters] : scrambleWord(answer);
+      if (base.length <= 1) return base;
+      return scrambleSingleWordLetters(base.join(''));
+    }
+
+    function initStickyWordBanks() {
+      const headerEl = document.querySelector('header.sticky');
+      const headerOffset = headerEl ? headerEl.offsetHeight + 12 : 76;
+
+      document.querySelectorAll('.word-bank-box').forEach(bankBox => {
+        bankBox.style.top = `${headerOffset}px`;
+      });
+
+      const updatePinnedState = () => {
+        document.querySelectorAll('.word-bank-box').forEach(bankBox => {
+          const rect = bankBox.getBoundingClientRect();
+          const isPinned = rect.top <= headerOffset + 2;
+          bankBox.classList.toggle('is-pinned', isPinned);
+        });
+      };
+
+      window.removeEventListener('scroll', window._wordBankScrollHandler);
+      window._wordBankScrollHandler = updatePinnedState;
+      window.addEventListener('scroll', updatePinnedState, { passive: true });
+      updatePinnedState();
+    }
+
+    function shuffleMcqOptionsForQuestion(q) {
+      const rawOptions = Array.isArray(q?.options) ? [...q.options] : [];
+      const ansIdx = Number.isInteger(Number(q?.answerIndex))
+        ? Number(q.answerIndex)
+        : (Number.isInteger(Number(q?.correctIndex)) ? Number(q.correctIndex) : 0);
+      const correctText = rawOptions[ansIdx] ?? rawOptions[0] ?? '';
+
+      const indexed = rawOptions.map((text, origIdx) => ({
+        text,
+        isCorrect: origIdx === ansIdx
+      }));
+
+      const shuffled = shuffleArrayCopy(indexed);
+      const newCorrectIndex = Math.max(0, shuffled.findIndex(item => item.isCorrect));
+
+      return {
+        ...q,
+        options: shuffled.map(item => item.text),
+        answerIndex: newCorrectIndex,
+        correctIndex: newCorrectIndex,
+        _correctAnswerText: correctText
+      };
+    }
+
+    function prepareQuizPartsWithRandomChoices(parts) {
+      return (Array.isArray(parts) ? parts : []).map(part => {
+        if (!part || !part.type) return part;
+
+        if (part.type === 'mcq') {
+          return {
+            ...part,
+            questions: (part.questions || []).map(q => shuffleMcqOptionsForQuestion(q))
+          };
+        }
+
+        if (part.type === 'fill_blank') {
+          return {
+            ...part,
+            wordBank: Array.isArray(part.wordBank) ? shuffleArrayCopy(part.wordBank) : []
+          };
+        }
+
+        if (part.type === 'scramble') {
+          return {
+            ...part,
+            items: (part.items || []).map(it => ({
+              ...it,
+              scrambled: shuffleScrambleTiles(it.scrambled, it.answer)
+            }))
+          };
+        }
+
+        if (part.type === 'matching') {
+          const baseChoices = Array.isArray(part.choices) && part.choices.length
+            ? part.choices
+            : (part.pairs || []).map(pr => pr.right).filter(Boolean);
+          return {
+            ...part,
+            _shuffledChoices: shuffleArrayCopy(baseChoices)
+          };
+        }
+
+        return part;
+      });
+    }
+
+    function getMatchingChoicesForPart(part) {
+      if (Array.isArray(part?._shuffledChoices) && part._shuffledChoices.length) {
+        return part._shuffledChoices;
+      }
+      if (Array.isArray(part?.choices) && part.choices.length) {
+        return part.choices;
+      }
+      return (part?.pairs || []).map(pr => pr.right).filter(Boolean);
+    }
+
+    function formatWordCountLabel(count) {
+      const words = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+      const label = words[count] || String(count);
+      return count === 1 ? `${label} word` : `${label} words`;
+    }
+
+    function renderViewerQuiz() {
+      scrambleState = {};
+      matchingSelections = {};
+      activeQuizParts = prepareQuizPartsWithRandomChoices(activeQuizParts);
+      const host = document.getElementById('viewer-quiz-container');
+      if (!host) return;
+
+      host.innerHTML = activeQuizParts.map((part, pIdx) => {
+        let content = '';
+
+        if (part.type === 'mcq') {
+          content = (part.questions || []).map((q, qIdx) => `
+            <div class="mb-5" data-part-block="${pIdx}" data-validate-block="mcq" data-p="${pIdx}" data-q="${qIdx}">
+              <p class="font-extrabold text-sm sm:text-base mb-2">${qIdx + 1}. ${escQuiz(q.prompt)}</p>
+              <div class="space-y-1.5">
+                ${(q.options || []).map((opt, oIdx) => `
+                  <label class="quiz-option-row flex items-center gap-3 cursor-pointer p-2 rounded-xl" data-opt-idx="${oIdx}">
+                    <input type="radio" name="vq-mcq-${pIdx}-${qIdx}" value="${oIdx}" class="radio radio-primary radio-sm">
+                    <span class="text-sm font-medium">${escQuiz(opt)}</span>
+                  </label>
+                `).join('')}
+              </div>
+              <div class="feedback-note text-xs font-bold mt-1"></div>
+            </div>
+          `).join('');
+        }
+
+        if (part.type === 'fill_blank') {
+          const bank = part.wordBank || [];
+          const buildInlinePrompt = (promptText, blankInputHtml) => {
+            const raw = String(promptText || '');
+            if (/_{2,}|\[blank\]|\(blank\)/i.test(raw)) {
+              return escQuiz(raw).replace(/(?:_{2,}|\[blank\]|\(blank\))/gi, blankInputHtml);
+            }
+            return `${escQuiz(raw)} ${blankInputHtml}`;
+          };
+
+          content = `
+            ${bank.length ? `
+              <div class="word-bank-box">
+                <div class="word-bank-title">Word Bank</div>
+                <div class="flex flex-wrap justify-center gap-2.5" id="v-word-bank-${pIdx}">
+                  ${bank.map(w => `
+                    <button
+                      type="button"
+                      draggable="true"
+                      class="word-chip"
+                      data-word="${escQuiz(w)}"
+                      ondragstart="event.dataTransfer.setData('text/plain', this.dataset.word)"
+                      onclick="fillNextBlank(${pIdx}, this.dataset.word)"
+                    >${escQuiz(w)}</button>
+                  `).join('')}
+                </div>
+              </div>` : ''}
+            <div class="space-y-2">
+              ${(part.items || []).map((it, iIdx) => {
+                const slotHtml = `
+                  <input
+                    type="text"
+                    id="v-blank-${pIdx}-${iIdx}"
+                    class="blank-slot"
+                    placeholder="drag or type your answer."
+                    ondragover="event.preventDefault()"
+                    ondrop="event.preventDefault(); this.value = event.dataTransfer.getData('text/plain'); syncWordBankUsage(${pIdx});"
+                    oninput="syncWordBankUsage(${pIdx})"
+                  >`;
+                return `
+                  <div class="fill-blank-row" data-part-block="${pIdx}" data-validate-block="fill_blank" data-p="${pIdx}" data-i="${iIdx}">
+                    <div class="fill-blank-sentence">
+                      <strong class="font-extrabold mr-1">${iIdx + 1}.</strong>
+                      ${buildInlinePrompt(it.prompt, slotHtml)}
+                    </div>
+                    <div class="feedback-note text-xs font-bold mt-1"></div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        }
+
+        if (part.type === 'scramble') {
+          content = (part.items || []).map((it, iIdx) => {
+            const key = `${pIdx}-${iIdx}`;
+            const cleanWords = String(it.answer || '').trim().toUpperCase().split(/\s+/).filter(Boolean);
+            const wordLengths = cleanWords.map(w => w.replace(/[^A-Z0-9]/g, '').length).filter(len => len > 0);
+            const totalLettersNeeded = wordLengths.reduce((sum, len) => sum + len, 0);
+            if (!Array.isArray(it.scrambled) || it.scrambled.length !== totalLettersNeeded) {
+              it.scrambled = scrambleWord(it.answer);
+            }
+            const wordGroups = getScrambleWordGroups(it.scrambled, wordLengths, it.answer);
+            it._wordGroups = wordGroups;
+            scrambleState[key] = wordGroups.map(() => []);
+
+            const groupsHtml = wordGroups.map((grp, gIdx) => {
+              const tilesInGroupHtml = grp.tileIndices.map(tIdx => `
+                <button type="button" class="letter-tile" data-tile="${tIdx}" onclick="pickScrambleTile('${key}', ${pIdx}, ${iIdx}, ${tIdx}, ${gIdx})">${escQuiz(it.scrambled[tIdx])}</button>
+              `).join('');
+              const dividerHtml = gIdx < wordGroups.length - 1
+                ? `<span class="scramble-pool-word-divider" title="Separate word"><i class="fa-solid fa-arrows-left-right"></i></span>`
+                : '';
+              return `<div class="scramble-word-pool-group" data-word-group="${gIdx}">${tilesInGroupHtml}</div>${dividerHtml}`;
+            }).join('');
+
+            const totalWords = wordGroups.length;
+            const dropzoneGroupsHtml = wordGroups.map((_, gIdx) => {
+              const dividerHtml = gIdx < totalWords - 1
+                ? `<span class="scramble-space-gap" title="Space between words">␣</span>`
+                : '';
+              const placeholderText = gIdx === 0
+                ? `<span class="text-xs font-semibold text-slate-400 px-1.5">${formatWordCountLabel(totalWords)}</span>`
+                : `<span class="text-xs text-slate-300 px-1.5">&nbsp;</span>`;
+              return `
+                <div id="v-drop-group-${key}-${gIdx}" class="scramble-dropzone-word-group" onclick="event.stopPropagation(); clearScrambleWordGroup('${key}', ${pIdx}, ${iIdx}, ${gIdx})" title="Word ${gIdx + 1} (click to clear word ${gIdx + 1})">
+                  ${placeholderText}
+                </div>${dividerHtml}`;
+            }).join('');
+
+            return `
+              <div class="mb-5 space-y-2" data-part-block="${pIdx}" data-validate-block="scramble" data-p="${pIdx}" data-i="${iIdx}" data-key="${key}">
+                <p class="font-extrabold text-sm sm:text-base">${iIdx + 1}. Arrange the scrambled letters correctly:</p>
+                ${it.hint ? `<p class="text-xs text-slate-500">Hint: ${escQuiz(it.hint)}</p>` : ''}
+                <div id="v-dropzone-${key}" class="scramble-dropzone" onclick="clearScrambleWord('${key}', ${pIdx}, ${iIdx})">
+                  ${dropzoneGroupsHtml}
+                </div>
+                <div id="v-tiles-${key}" class="scramble-tiles-row">
+                  ${groupsHtml}
+                </div>
+                <div class="feedback-note text-xs font-bold"></div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        if (part.type === 'true_false') {
+          content = (part.items || []).map((it, iIdx) => `
+            <div class="mb-5" data-part-block="${pIdx}" data-validate-block="true_false" data-p="${pIdx}" data-i="${iIdx}">
+              <p class="font-extrabold text-sm sm:text-base mb-1.5">${iIdx + 1}. ${escQuiz(it.statement)}</p>
+              <div class="space-y-1.5">
+                <label class="quiz-option-row flex items-center gap-3 cursor-pointer p-2 rounded-xl" data-tf-val="true">
+                  <input type="radio" name="vq-tf-${pIdx}-${iIdx}" value="true" class="radio radio-primary radio-sm">
+                  <span class="text-sm font-medium">TRUE</span>
+                </label>
+                <label class="quiz-option-row flex items-center gap-3 cursor-pointer p-2 rounded-xl" data-tf-val="false">
+                  <input type="radio" name="vq-tf-${pIdx}-${iIdx}" value="false" class="radio radio-primary radio-sm">
+                  <span class="text-sm font-medium">FALSE</span>
+                </label>
+              </div>
+              <div class="feedback-note text-xs font-bold mt-1"></div>
+            </div>
+          `).join('');
+        }
+
+        if (part.type === 'matching') {
+          const rightChoices = getMatchingChoicesForPart(part);
+
+          content = (part.pairs || []).map((pr, rIdx) => {
+            const pairKey = `${pIdx}-${rIdx}`;
+            matchingSelections[pairKey] = '';
+            return `
+              <div
+                id="v-match-stage-${pIdx}-${rIdx}"
+                class="match-pair-stage"
+                data-part-block="${pIdx}"
+                data-validate-block="matching"
+                data-p="${pIdx}"
+                data-r="${rIdx}"
+              >
+                <svg id="v-match-svg-${pIdx}-${rIdx}" class="match-connector-svg"></svg>
+
+                <div class="match-left-card">
+                  <div>
+                    <strong class="font-extrabold">${rIdx + 1}.</strong> ${escQuiz(pr.left)}
+                  </div>
+                  <span id="v-match-left-node-${pIdx}-${rIdx}" class="match-node-dot" title="Connector"></span>
+                </div>
+
+                <div class="match-right-stack">
+                  ${rightChoices.map((rc, cIdx) => `
+                    <label
+                      id="v-match-opt-${pIdx}-${rIdx}-${cIdx}"
+                      class="match-option-pill"
+                      onclick="selectMatchOption(${pIdx}, ${rIdx}, ${cIdx})"
+                    >
+                      <input
+                        type="radio"
+                        name="vq-match-${pIdx}-${rIdx}"
+                        value="${escQuiz(rc)}"
+                        class="radio radio-primary radio-sm"
+                        onchange="selectMatchOption(${pIdx}, ${rIdx}, ${cIdx})"
+                      >
+                      <span>${escQuiz(rc)}</span>
+                      <span class="match-right-dot"></span>
+                    </label>
+                  `).join('')}
+                  <div class="feedback-note text-xs font-bold pt-1"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        return `
+          <article class="quiz-part-card" id="v-quiz-part-card-${pIdx}" data-quiz-part-index="${pIdx}">
+            <h2 class="quiz-part-heading">${escQuiz(part.title)}</h2>
+            <div id="v-quiz-part-body-${pIdx}">${content}</div>
+            <div id="v-quiz-part-score-${pIdx}" class="hidden alert rounded-xl shadow-sm font-bold text-xs mt-3 mb-2"></div>
+            <div class="flex flex-wrap items-center justify-center gap-3 pt-3 border-t border-slate-100">
+              <button type="button" class="btn btn-sm bg-blue-600 hover:bg-blue-700 text-white border-0 px-6 font-bold rounded-xl" onclick="validateQuizPart(${pIdx})">Submit Results</button>
+              <button type="button" class="btn btn-sm bg-slate-800 hover:bg-slate-900 text-white border-0 px-5 font-bold rounded-xl" onclick="resetQuizPart(${pIdx})">Reset</button>
+            </div>
+          </article>`;
+      }).join('');
+
+      requestAnimationFrame(() => {
+        drawAllMatchingLines();
+        autoFitAllScrambleRows();
+      });
+    }
+
+    function selectMatchOption(pIdx, rIdx, cIdx) {
+      const part = activeQuizParts[pIdx];
+      const rightChoices = getMatchingChoicesForPart(part);
+      const chosenValue = rightChoices[cIdx] ?? '';
+      matchingSelections[`${pIdx}-${rIdx}`] = chosenValue;
+
+      const pills = document.querySelectorAll(`[id^="v-match-opt-${pIdx}-${rIdx}-"]`);
+      pills.forEach((pill, idx) => {
+        const isSelected = idx === cIdx;
+        pill.classList.toggle('selected', isSelected);
+        pill.classList.remove('is-correct', 'is-wrong');
+        const radio = pill.querySelector('input[type="radio"]');
+        if (radio) radio.checked = isSelected;
+      });
+
+      drawMatchingLine(pIdx, rIdx, cIdx, null);
+    }
+
+    function drawMatchingLine(pIdx, rIdx, cIdx, status) {
+      const stage = document.getElementById(`v-match-stage-${pIdx}-${rIdx}`);
+      const svg = document.getElementById(`v-match-svg-${pIdx}-${rIdx}`);
+      const leftNode = document.getElementById(`v-match-left-node-${pIdx}-${rIdx}`);
+      if (!stage || !svg || !leftNode) return;
+
+      if (cIdx === null || cIdx === undefined || cIdx < 0) {
+        svg.innerHTML = '';
+        return;
+      }
+
+      const rightPill = document.getElementById(`v-match-opt-${pIdx}-${rIdx}-${cIdx}`);
+      if (!rightPill) {
+        svg.innerHTML = '';
+        return;
+      }
+
+      const stageRect = stage.getBoundingClientRect();
+      const leftRect = leftNode.getBoundingClientRect();
+      const pillRect = rightPill.getBoundingClientRect();
+      if (!stageRect.width || !stageRect.height) return;
+
+      const x1 = leftRect.left + leftRect.width / 2 - stageRect.left;
+      const y1 = leftRect.top + leftRect.height / 2 - stageRect.top;
+      const x2 = pillRect.left + 12 - stageRect.left;
+      const y2 = pillRect.top + pillRect.height / 2 - stageRect.top;
+      const strokeColor = status === 'wrong' ? '#dc2626' : '#16a34a';
+
+      svg.innerHTML = `
+        <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${strokeColor}" stroke-width="2.5" stroke-linecap="round" />
+        <circle cx="${x2}" cy="${y2}" r="4.5" fill="${strokeColor}" />
+      `;
+    }
+
+    function drawAllMatchingLines() {
+      activeQuizParts.forEach((part, pIdx) => {
+        if (part.type !== 'matching') return;
+        const rightChoices = getMatchingChoicesForPart(part);
+        (part.pairs || []).forEach((_, rIdx) => {
+          const val = matchingSelections[`${pIdx}-${rIdx}`];
+          const cIdx = val ? rightChoices.indexOf(val) : -1;
+          if (cIdx >= 0) {
+            const pill = document.getElementById(`v-match-opt-${pIdx}-${rIdx}-${cIdx}`);
+            const status = pill?.classList.contains('is-wrong') ? 'wrong' : pill?.classList.contains('is-correct') ? 'correct' : null;
+            drawMatchingLine(pIdx, rIdx, cIdx, status);
+          }
+        });
+      });
+    }
+
+    function fillNextBlank(pIdx, word) {
+      const part = activeQuizParts[pIdx];
+      if (!part || !part.items) return;
+      for (let i = 0; i < part.items.length; i++) {
+        const inp = document.getElementById(`v-blank-${pIdx}-${i}`);
+        if (inp && !inp.value.trim()) {
+          inp.value = word;
+          syncWordBankUsage(pIdx);
+          return;
+        }
+      }
+    }
+
+    function syncWordBankUsage(pIdx) {
+      const part = activeQuizParts[pIdx];
+      if (!part || !part.items) return;
+      const usedLower = part.items.map((_, i) => (document.getElementById(`v-blank-${pIdx}-${i}`)?.value || '').trim().toLowerCase());
+      document.querySelectorAll(`#v-word-bank-${pIdx} .word-chip`).forEach(chip => {
+        chip.classList.toggle('used', usedLower.includes(chip.dataset.word.trim().toLowerCase()));
+      });
+    }
+
+    function getScrambleWordGroups(letters, wordLengths, answer) {
+      const safeLengths = Array.isArray(wordLengths) && wordLengths.length
+        ? wordLengths.filter(n => n > 0)
+        : [Math.max(1, (letters || []).length)];
+      const groups = [];
+      let cursor = 0;
+      safeLengths.forEach((len, gIdx) => {
+        const indices = [];
+        for (let k = 0; k < len && cursor < letters.length; k++) {
+          indices.push(cursor++);
+        }
+        groups.push({ groupIndex: gIdx, length: len, tileIndices: indices });
+      });
+      if (cursor < letters.length && groups.length) {
+        while (cursor < letters.length) {
+          groups[groups.length - 1].tileIndices.push(cursor++);
+        }
+      }
+      return groups;
+    }
+
+    function ensureScrambleBucketState(key, item) {
+      const words = String(item?.answer || '').trim().toUpperCase().split(/\s+/).filter(Boolean);
+      const wordLengths = words.map(w => w.replace(/[^A-Z0-9]/g, '').length).filter(n => n > 0);
+      const groups = Array.isArray(item?._wordGroups) && item._wordGroups.length
+        ? item._wordGroups
+        : getScrambleWordGroups(item?.scrambled || [], wordLengths, item?.answer);
+
+      let buckets = scrambleState[key];
+      if (!Array.isArray(buckets) || !Array.isArray(buckets[0])) {
+        const flat = Array.isArray(buckets) ? buckets : [];
+        buckets = groups.map(() => []);
+        flat.forEach(tIdx => {
+          const gIdx = groups.findIndex(g => g.tileIndices.includes(tIdx));
+          const targetIdx = gIdx >= 0 ? gIdx : 0;
+          if (buckets[targetIdx].length < groups[targetIdx].tileIndices.length) {
+            buckets[targetIdx].push(tIdx);
+          }
+        });
+        scrambleState[key] = buckets;
+      }
+      while (buckets.length < groups.length) buckets.push([]);
+      return { groups, buckets };
+    }
+
+    function pickScrambleTile(key, pIdx, iIdx, tIdx, explicitGroupIdx) {
+      const item = activeQuizParts[pIdx]?.items?.[iIdx] || {};
+      const { groups, buckets } = ensureScrambleBucketState(key, item);
+      const allPicked = buckets.flat();
+      if (allPicked.includes(tIdx)) return;
+
+      let targetGroupIdx = typeof explicitGroupIdx === 'number'
+        ? explicitGroupIdx
+        : groups.findIndex(g => g.tileIndices.includes(tIdx));
+      if (targetGroupIdx < 0) targetGroupIdx = 0;
+
+      const maxLen = groups[targetGroupIdx]?.tileIndices?.length || 99;
+      if (buckets[targetGroupIdx].length < maxLen) {
+        buckets[targetGroupIdx].push(tIdx);
+      } else {
+        const fallbackIdx = groups.findIndex((g, idx) => buckets[idx].length < g.tileIndices.length);
+        if (fallbackIdx >= 0) buckets[fallbackIdx].push(tIdx);
+      }
+      renderScrambleZone(key, pIdx, iIdx);
+    }
+
+    function removeSingleScrambleTile(event, key, pIdx, iIdx, groupIdx, pickedPos) {
+      if (event) event.stopPropagation();
+      const item = activeQuizParts[pIdx]?.items?.[iIdx] || {};
+      const { buckets } = ensureScrambleBucketState(key, item);
+      const bucket = buckets[groupIdx];
+      if (!Array.isArray(bucket) || pickedPos < 0 || pickedPos >= bucket.length) return;
+      bucket.splice(pickedPos, 1);
+      renderScrambleZone(key, pIdx, iIdx);
+    }
+
+    function clearScrambleWordGroup(key, pIdx, iIdx, groupIdx) {
+      const item = activeQuizParts[pIdx]?.items?.[iIdx] || {};
+      const { buckets } = ensureScrambleBucketState(key, item);
+      if (Array.isArray(buckets[groupIdx])) {
+        buckets[groupIdx] = [];
+      }
+      renderScrambleZone(key, pIdx, iIdx);
+    }
+
+    function clearScrambleWord(key, pIdx, iIdx) {
+      const item = activeQuizParts[pIdx]?.items?.[iIdx] || {};
+      const { groups } = ensureScrambleBucketState(key, item);
+      scrambleState[key] = groups.map(() => []);
+      renderScrambleZone(key, pIdx, iIdx);
+    }
+
+    function buildFormedScrambleString(answer, letters, pickedState) {
+      if (Array.isArray(pickedState) && Array.isArray(pickedState[0])) {
+        return pickedState
+          .map(bucket => (bucket || []).map(i => letters[i]).join(''))
+          .filter(Boolean)
+          .join(' ');
+      }
+      const pickedIndices = Array.isArray(pickedState) ? pickedState : [];
+      const words = String(answer || '').trim().toUpperCase().split(/\s+/).filter(Boolean);
+      const wordLengths = words.map(w => w.replace(/[^A-Z0-9]/g, '').length);
+      if (wordLengths.length <= 1) {
+        return pickedIndices.map(i => letters[i]).join('');
+      }
+      const splitPoints = new Set();
+      let acc = 0;
+      for (let w = 0; w < wordLengths.length - 1; w++) {
+        acc += wordLengths[w];
+        splitPoints.add(acc);
+      }
+      let out = '';
+      pickedIndices.forEach((tileIdx, pos) => {
+        if (splitPoints.has(pos)) out += ' ';
+        out += letters[tileIdx];
+      });
+      return out;
+    }
+
+    function renderScrambleZone(key, pIdx, iIdx) {
+      const item = activeQuizParts[pIdx]?.items?.[iIdx] || {};
+      const letters = item.scrambled || [];
+      const { groups, buckets } = ensureScrambleBucketState(key, item);
+      const allPicked = buckets.flat();
+      const zone = document.getElementById(`v-dropzone-${key}`);
+      if (!zone) return;
+
+      document.querySelectorAll(`#v-tiles-${key} .letter-tile`).forEach(btn => {
+        const tIdx = Number(btn.dataset.tile);
+        btn.classList.toggle('picked', allPicked.includes(tIdx));
+      });
+
+      const totalWords = groups.length;
+      const dropzoneHtml = groups.map((grp, gIdx) => {
+        const bucket = buckets[gIdx] || [];
+        const dividerHtml = gIdx < totalWords - 1
+          ? `<span class="scramble-space-gap" title="Space between words">␣</span>`
+          : '';
+        const emptyLabel = gIdx === 0
+          ? `<span class="text-xs font-semibold text-slate-400 px-1.5">${formatWordCountLabel(totalWords)}</span>`
+          : `<span class="text-xs text-slate-300 px-1.5">&nbsp;</span>`;
+        const innerHtml = bucket.length
+          ? bucket.map((tileIdx, pos) => `
+              <button type="button" class="letter-tile placed" title="Click to remove this letter" onclick="removeSingleScrambleTile(event, '${key}', ${pIdx}, ${iIdx}, ${gIdx}, ${pos})">${escQuiz(letters[tileIdx])}</button>
+            `).join('')
+          : emptyLabel;
+
+        return `
+          <div id="v-drop-group-${key}-${gIdx}" class="scramble-dropzone-word-group" onclick="event.stopPropagation(); clearScrambleWordGroup('${key}', ${pIdx}, ${iIdx}, ${gIdx})" title="Word ${gIdx + 1} (click to clear word ${gIdx + 1})">
+            ${innerHtml}
+          </div>${dividerHtml}`;
+      }).join('');
+
+      zone.innerHTML = dropzoneHtml;
+      autoFitScrambleRow(key);
+    }
+
+    function autoFitScrambleRow(key) {
+      const zone = document.getElementById(`v-dropzone-${key}`);
+      const tilesRow = document.getElementById(`v-tiles-${key}`);
+      const targetEl = zone || tilesRow;
+      if (!targetEl) return;
+
+      const block = targetEl.closest('[data-validate-block="scramble"]');
+      if (!block) return;
+
+      const pIdx = Number(block.dataset.p);
+      const iIdx = Number(block.dataset.i);
+      const item = activeQuizParts[pIdx]?.items?.[iIdx] || {};
+      const groups = item._wordGroups || [];
+      const totalTiles = (item.scrambled || []).length || 1;
+      const wordCount = Math.max(1, groups.length);
+
+      const containerWidth = block.clientWidth || zone?.clientWidth || 640;
+      const availableWidth = Math.max(240, containerWidth - 28);
+
+      const innerGap = totalTiles >= 18 ? 2 : totalTiles >= 13 ? 3 : 4;
+      const groupPad = totalTiles >= 16 ? 4 : 6;
+      const gapWidth = wordCount > 1 ? (totalTiles >= 16 ? 12 : 18) : 0;
+
+      const overhead =
+        wordCount * (groupPad * 2 + 2) +
+        Math.max(0, totalTiles - wordCount) * innerGap +
+        Math.max(0, wordCount - 1) * (gapWidth + 8);
+
+      const rawTileSize = Math.floor((availableWidth - overhead) / totalTiles);
+      const tileSize = Math.max(20, Math.min(42, rawTileSize));
+      const fontSize = Math.max(0.68, Math.min(1.02, +(tileSize * 0.025).toFixed(2)));
+
+      [zone, tilesRow].forEach(el => {
+        if (!el) return;
+        el.style.setProperty('--sc-tile-size', `${tileSize}px`);
+        el.style.setProperty('--sc-font-size', `${fontSize}rem`);
+        el.style.setProperty('--sc-inner-gap', `${innerGap}px`);
+        el.style.setProperty('--sc-group-pad', `${groupPad}px`);
+        el.style.setProperty('--sc-gap-w', `${gapWidth}px`);
+      });
+    }
+
+    function autoFitAllScrambleRows() {
+      document.querySelectorAll('[data-validate-block="scramble"]').forEach(block => {
+        if (block.dataset.key) autoFitScrambleRow(block.dataset.key);
+      });
+    }
+
+    function normalizeAns(v) {
+      return String(v ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }
+
+    function clearOptionHighlights(block) {
+      block.querySelectorAll('.quiz-option-row').forEach(row => {
+        row.classList.remove('option-correct-highlight', 'option-wrong-highlight');
+        row.querySelectorAll('.correct-pill-badge, .wrong-pill-badge').forEach(b => b.remove());
+      });
+    }
+
+    function applyOptionHighlight(row, type) {
+      if (!row) return;
+      if (type === 'correct') {
+        row.classList.add('option-correct-highlight');
+        if (!row.querySelector('.correct-pill-badge')) {
+          const badge = document.createElement('span');
+          badge.className = 'correct-pill-badge';
+          badge.innerHTML = '<i class="fa-solid fa-check"></i> Correct Answer';
+          row.appendChild(badge);
+        }
+      } else if (type === 'wrong') {
+        row.classList.add('option-wrong-highlight');
+        if (!row.querySelector('.wrong-pill-badge')) {
+          const badge = document.createElement('span');
+          badge.className = 'wrong-pill-badge';
+          badge.innerHTML = '<i class="fa-solid fa-xmark"></i> Your Choice';
+          row.appendChild(badge);
+        }
+      }
+    }
+
+    function validateQuizPart(pIdx) {
+      let correctCount = 0;
+      let totalCount = 0;
+      const part = activeQuizParts[pIdx];
+      if (!part) return;
+
+      document.querySelectorAll(`[data-part-block="${pIdx}"]`).forEach(block => {
+        totalCount++;
+        const kind = block.dataset.validateBlock;
+        const note = block.querySelector('.feedback-note');
+        block.classList.remove('is-correct', 'is-wrong');
+        clearOptionHighlights(block);
+        if (note) { note.textContent = ''; note.className = 'feedback-note text-xs font-bold mt-1'; }
+
+        let isRight = false;
+        let expectedText = '';
+
+        if (kind === 'mcq') {
+          const qIdx = Number(block.dataset.q);
+          const q = part.questions[qIdx];
+          const targetIdx = Number.isInteger(Number(q?.answerIndex))
+            ? Number(q.answerIndex)
+            : Number(q?.correctIndex ?? 0);
+          const chosen = block.querySelector(`input[name="vq-mcq-${pIdx}-${qIdx}"]:checked`);
+          const chosenIdx = chosen ? Number(chosen.value) : -1;
+          const chosenText = chosen ? (q.options?.[chosenIdx] ?? '') : '';
+
+          let correctRowIdx = targetIdx;
+          if (q?._correctAnswerText) {
+            const matchIdx = (q.options || []).findIndex(opt => normalizeAns(opt) === normalizeAns(q._correctAnswerText));
+            if (matchIdx >= 0) correctRowIdx = matchIdx;
+          }
+
+          isRight = Boolean(chosen) && (
+            chosenIdx === correctRowIdx ||
+            (q?._correctAnswerText && normalizeAns(chosenText) === normalizeAns(q._correctAnswerText))
+          );
+          expectedText = q?._correctAnswerText || q?.options?.[correctRowIdx] || '';
+
+          const correctRow = block.querySelector(`.quiz-option-row[data-opt-idx="${correctRowIdx}"]`);
+          applyOptionHighlight(correctRow, 'correct');
+          if (!isRight && chosenIdx >= 0 && chosenIdx !== correctRowIdx) {
+            const wrongRow = block.querySelector(`.quiz-option-row[data-opt-idx="${chosenIdx}"]`);
+            applyOptionHighlight(wrongRow, 'wrong');
+          }
+        }
+
+        if (kind === 'fill_blank') {
+          const iIdx = Number(block.dataset.i);
+          const item = part.items[iIdx];
+          const inp = block.querySelector('input');
+          inp.classList.remove('is-correct', 'is-wrong');
+          isRight = normalizeAns(inp.value) === normalizeAns(item.answer);
+          inp.classList.add(isRight ? 'is-correct' : 'is-wrong');
+          expectedText = item.answer;
+        }
+
+        if (kind === 'scramble') {
+          const iIdx = Number(block.dataset.i);
+          const item = part.items[iIdx];
+          const key = block.dataset.key;
+          const letters = item.scrambled || [];
+          const formed = buildFormedScrambleString(item.answer, letters, scrambleState[key] || []);
+          const zone = block.querySelector('.scramble-dropzone');
+          zone.classList.remove('is-correct', 'is-wrong');
+          isRight = normalizeAns(formed) === normalizeAns(item.answer);
+          zone.classList.add(isRight ? 'is-correct' : 'is-wrong');
+          expectedText = item.answer;
+        }
+
+        if (kind === 'true_false') {
+          const iIdx = Number(block.dataset.i);
+          const item = part.items[iIdx];
+          const chosen = block.querySelector(`input[name="vq-tf-${pIdx}-${iIdx}"]:checked`);
+          const correctVal = Boolean(item.answer) ? 'true' : 'false';
+          isRight = Boolean(chosen) && chosen.value === correctVal;
+          expectedText = item.answer ? 'TRUE' : 'FALSE';
+
+          const correctRow = block.querySelector(`.quiz-option-row[data-tf-val="${correctVal}"]`);
+          applyOptionHighlight(correctRow, 'correct');
+          if (!isRight && chosen && chosen.value !== correctVal) {
+            const wrongRow = block.querySelector(`.quiz-option-row[data-tf-val="${chosen.value}"]`);
+            applyOptionHighlight(wrongRow, 'wrong');
+          }
+        }
+
+        if (kind === 'matching') {
+          const rIdx = Number(block.dataset.r);
+          const pair = part.pairs[rIdx];
+          const chosenVal = matchingSelections[`${pIdx}-${rIdx}`] || '';
+          const rightChoices = getMatchingChoicesForPart(part);
+          const cIdx = chosenVal ? rightChoices.indexOf(chosenVal) : -1;
+          const correctCIdx = rightChoices.findIndex(rc => normalizeAns(rc) === normalizeAns(pair.right));
+
+          block.querySelectorAll('.match-option-pill').forEach(pill => {
+            pill.classList.remove('is-correct', 'is-wrong');
+            pill.querySelectorAll('.correct-pill-badge, .wrong-pill-badge').forEach(b => b.remove());
+          });
+
+          isRight = normalizeAns(chosenVal) === normalizeAns(pair.right) && Boolean(chosenVal);
+          if (correctCIdx >= 0) {
+            const correctPill = document.getElementById(`v-match-opt-${pIdx}-${rIdx}-${correctCIdx}`);
+            if (correctPill) {
+              correctPill.classList.add('is-correct');
+              const badge = document.createElement('span');
+              badge.className = 'correct-pill-badge';
+              badge.innerHTML = '<i class="fa-solid fa-check"></i> Correct';
+              correctPill.appendChild(badge);
+            }
+          }
+          if (!isRight && cIdx >= 0 && cIdx !== correctCIdx) {
+            const wrongPill = document.getElementById(`v-match-opt-${pIdx}-${rIdx}-${cIdx}`);
+            if (wrongPill) wrongPill.classList.add('is-wrong');
+          }
+          if (cIdx >= 0) {
+            drawMatchingLine(pIdx, rIdx, cIdx, isRight ? 'correct' : 'wrong');
+          }
+          expectedText = pair.right;
+        }
+
+        if (isRight) {
+          correctCount++;
+          if (note) { note.textContent = '✓ Correct'; note.classList.add('text-emerald-700'); }
+        } else if (note) {
+          note.textContent = `✗ Correct Answer: ${expectedText}`; note.classList.add('text-rose-600');
+        }
+      });
+
+      const banner = document.getElementById(`v-quiz-part-score-${pIdx}`);
+      if (banner) {
+        const pct = totalCount ? Math.round((correctCount / totalCount) * 100) : 0;
+        const tierClass = pct >= 80 ? 'tier-excellent' : pct >= 50 ? 'tier-good' : 'tier-retry';
+        const statusLabel = pct >= 80 ? 'Excellent Work!' : pct >= 50 ? 'Good Effort!' : 'Keep Practicing!';
+        const badgeColor = pct >= 80 ? 'bg-emerald-600' : pct >= 50 ? 'bg-blue-600' : 'bg-amber-600';
+        const ringColor = pct >= 80 ? 'text-emerald-700' : pct >= 50 ? 'text-blue-700' : 'text-amber-700';
+
+        banner.className = `quiz-pro-scorecard ${tierClass}`;
+        banner.innerHTML = `
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${badgeColor} text-white text-lg shadow-sm">
+              <i class="fa-solid ${pct >= 80 ? 'fa-trophy' : pct >= 50 ? 'fa-star-half-stroke' : 'fa-rotate-right'}"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider ${ringColor}">${statusLabel}</span>
+                <span class="text-xs text-slate-500">• ${escQuiz(part.title)}</span>
+              </div>
+              <p class="text-sm font-bold text-slate-800 mt-0.5">
+                You answered <span class="${ringColor} font-extrabold">${correctCount}</span> out of <span class="font-extrabold">${totalCount}</span> items correctly.
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 shrink-0 ml-auto">
+            <div class="text-right">
+              <div class="text-2xl font-black tracking-tight ${ringColor}">${pct}%</div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">${correctCount} / ${totalCount} Score</div>
+            </div>
+          </div>
+        `;
+        banner.classList.remove('hidden');
+      }
+    }
+
+    function renderSingleQuizPartHtml(part, pIdx) {
+      let content = '';
+      if (part.type === 'mcq') {
+        content = (part.questions || []).map((q, qIdx) => `
+          <div class="mb-5" data-part-block="${pIdx}" data-validate-block="mcq" data-p="${pIdx}" data-q="${qIdx}">
+            <p class="font-extrabold text-sm sm:text-base mb-2">${qIdx + 1}. ${escQuiz(q.prompt)}</p>
+            <div class="space-y-1.5">
+              ${(q.options || []).map((opt, oIdx) => `
+                <label class="quiz-option-row flex items-center gap-3 cursor-pointer p-2 rounded-xl" data-opt-idx="${oIdx}">
+                  <input type="radio" name="vq-mcq-${pIdx}-${qIdx}" value="${oIdx}" class="radio radio-primary radio-sm">
+                  <span class="text-sm font-medium">${escQuiz(opt)}</span>
+                </label>
+              `).join('')}
+            </div>
+            <div class="feedback-note text-xs font-bold mt-1"></div>
+          </div>
+        `).join('');
+      }
+
+      if (part.type === 'fill_blank') {
+        const bank = part.wordBank || [];
+        const buildInlinePrompt = (promptText, blankInputHtml) => {
+          const raw = String(promptText || '');
+          if (/_{2,}|\[blank\]|\(blank\)/i.test(raw)) {
+            return escQuiz(raw).replace(/(?:_{2,}|\[blank\]|\(blank\))/gi, blankInputHtml);
+          }
+          return `${escQuiz(raw)} ${blankInputHtml}`;
+        };
+        content = `
+          ${bank.length ? `
+            <div class="word-bank-box">
+              <div class="word-bank-title">Word Bank</div>
+              <div class="flex flex-wrap justify-center gap-2.5" id="v-word-bank-${pIdx}">
+                ${bank.map(w => `
+                  <button
+                    type="button"
+                    draggable="true"
+                    class="word-chip"
+                    data-word="${escQuiz(w)}"
+                    ondragstart="event.dataTransfer.setData('text/plain', this.dataset.word)"
+                    onclick="fillNextBlank(${pIdx}, this.dataset.word)"
+                  >${escQuiz(w)}</button>
+                `).join('')}
+              </div>
+            </div>` : ''}
+          <div class="space-y-2">
+            ${(part.items || []).map((it, iIdx) => {
+              const slotHtml = `
+                <input
+                  type="text"
+                  id="v-blank-${pIdx}-${iIdx}"
+                  class="blank-slot"
+                  placeholder="drag or type your answer."
+                  ondragover="event.preventDefault()"
+                  ondrop="event.preventDefault(); this.value = event.dataTransfer.getData('text/plain'); syncWordBankUsage(${pIdx});"
+                  oninput="syncWordBankUsage(${pIdx})"
+                >`;
+              return `
+                <div class="fill-blank-row" data-part-block="${pIdx}" data-validate-block="fill_blank" data-p="${pIdx}" data-i="${iIdx}">
+                  <div class="fill-blank-sentence">
+                    <strong class="font-extrabold mr-1">${iIdx + 1}.</strong>
+                    ${buildInlinePrompt(it.prompt, slotHtml)}
+                  </div>
+                  <div class="feedback-note text-xs font-bold mt-1"></div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      if (part.type === 'scramble') {
+        content = (part.items || []).map((it, iIdx) => {
+          const key = `${pIdx}-${iIdx}`;
+          const cleanWords = String(it.answer || '').trim().toUpperCase().split(/\s+/).filter(Boolean);
+          const wordLengths = cleanWords.map(w => w.replace(/[^A-Z0-9]/g, '').length).filter(len => len > 0);
+          const totalLettersNeeded = wordLengths.reduce((sum, len) => sum + len, 0);
+          if (!Array.isArray(it.scrambled) || it.scrambled.length !== totalLettersNeeded) {
+            it.scrambled = scrambleWord(it.answer);
+          }
+          const wordGroups = getScrambleWordGroups(it.scrambled, wordLengths, it.answer);
+          it._wordGroups = wordGroups;
+          scrambleState[key] = wordGroups.map(() => []);
+
+          const groupsHtml = wordGroups.map((grp, gIdx) => {
+            const tilesInGroupHtml = grp.tileIndices.map(tIdx => `
+              <button type="button" class="letter-tile" data-tile="${tIdx}" onclick="pickScrambleTile('${key}', ${pIdx}, ${iIdx}, ${tIdx}, ${gIdx})">${escQuiz(it.scrambled[tIdx])}</button>
+            `).join('');
+            const dividerHtml = gIdx < wordGroups.length - 1
+              ? `<span class="scramble-pool-word-divider" title="Separate word"><i class="fa-solid fa-arrows-left-right"></i></span>`
+              : '';
+            return `<div class="scramble-word-pool-group" data-word-group="${gIdx}">${tilesInGroupHtml}</div>${dividerHtml}`;
+          }).join('');
+
+          const totalWords = wordGroups.length;
+          const dropzoneGroupsHtml = wordGroups.map((_, gIdx) => {
+            const dividerHtml = gIdx < totalWords - 1
+              ? `<span class="scramble-space-gap" title="Space between words">␣</span>`
+              : '';
+            const placeholderText = gIdx === 0
+              ? `<span class="text-xs font-semibold text-slate-400 px-1.5">${formatWordCountLabel(totalWords)}</span>`
+              : `<span class="text-xs text-slate-300 px-1.5">&nbsp;</span>`;
+            return `
+              <div id="v-drop-group-${key}-${gIdx}" class="scramble-dropzone-word-group" onclick="event.stopPropagation(); clearScrambleWordGroup('${key}', ${pIdx}, ${iIdx}, ${gIdx})" title="Word ${gIdx + 1} (click to clear word ${gIdx + 1})">
+                ${placeholderText}
+              </div>${dividerHtml}`;
+          }).join('');
+
+          return `
+            <div class="mb-5 space-y-2" data-part-block="${pIdx}" data-validate-block="scramble" data-p="${pIdx}" data-i="${iIdx}" data-key="${key}">
+              <p class="font-extrabold text-sm sm:text-base">${iIdx + 1}. Arrange the scrambled letters correctly:</p>
+              ${it.hint ? `<p class="text-xs text-slate-500">Hint: ${escQuiz(it.hint)}</p>` : ''}
+              <div id="v-dropzone-${key}" class="scramble-dropzone" onclick="clearScrambleWord('${key}', ${pIdx}, ${iIdx})">
+                ${dropzoneGroupsHtml}
+              </div>
+              <div id="v-tiles-${key}" class="scramble-tiles-row">
+                ${groupsHtml}
+              </div>
+              <div class="feedback-note text-xs font-bold"></div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (part.type === 'true_false') {
+        content = (part.items || []).map((it, iIdx) => `
+          <div class="mb-5" data-part-block="${pIdx}" data-validate-block="true_false" data-p="${pIdx}" data-i="${iIdx}">
+            <p class="font-extrabold text-sm sm:text-base mb-1.5">${iIdx + 1}. ${escQuiz(it.statement)}</p>
+            <div class="space-y-1.5">
+              <label class="quiz-option-row flex items-center gap-3 cursor-pointer p-2 rounded-xl" data-tf-val="true">
+                <input type="radio" name="vq-tf-${pIdx}-${iIdx}" value="true" class="radio radio-primary radio-sm">
+                <span class="text-sm font-medium">TRUE</span>
+              </label>
+              <label class="quiz-option-row flex items-center gap-3 cursor-pointer p-2 rounded-xl" data-tf-val="false">
+                <input type="radio" name="vq-tf-${pIdx}-${iIdx}" value="false" class="radio radio-primary radio-sm">
+                <span class="text-sm font-medium">FALSE</span>
+              </label>
+            </div>
+            <div class="feedback-note text-xs font-bold mt-1"></div>
+          </div>
+        `).join('');
+      }
+
+      if (part.type === 'matching') {
+        const rightChoices = getMatchingChoicesForPart(part);
+        content = (part.pairs || []).map((pr, rIdx) => {
+          const pairKey = `${pIdx}-${rIdx}`;
+          matchingSelections[pairKey] = '';
+          return `
+            <div
+              id="v-match-stage-${pIdx}-${rIdx}"
+              class="match-pair-stage"
+              data-part-block="${pIdx}"
+              data-validate-block="matching"
+              data-p="${pIdx}"
+              data-r="${rIdx}"
+            >
+              <svg id="v-match-svg-${pIdx}-${rIdx}" class="match-connector-svg"></svg>
+
+              <div class="match-left-card">
+                <div>
+                  <strong class="font-extrabold">${rIdx + 1}.</strong> ${escQuiz(pr.left)}
+                </div>
+                <span id="v-match-left-node-${pIdx}-${rIdx}" class="match-node-dot" title="Connector"></span>
+              </div>
+
+              <div class="match-right-stack">
+                ${rightChoices.map((rc, cIdx) => `
+                  <label
+                    id="v-match-opt-${pIdx}-${rIdx}-${cIdx}"
+                    class="match-option-pill"
+                    onclick="selectMatchOption(${pIdx}, ${rIdx}, ${cIdx})"
+                  >
+                    <input
+                      type="radio"
+                      name="vq-match-${pIdx}-${rIdx}"
+                      value="${escQuiz(rc)}"
+                      class="radio radio-primary radio-sm"
+                      onchange="selectMatchOption(${pIdx}, ${rIdx}, ${cIdx})"
+                    >
+                    <span>${escQuiz(rc)}</span>
+                    <span class="match-right-dot"></span>
+                  </label>
+                `).join('')}
+                <div class="feedback-note text-xs font-bold pt-1"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+      return content;
+    }
+
+    function resetQuizPart(pIdx) {
+      const part = activeQuizParts[pIdx];
+      if (!part) return;
+
+      // Hide and clear ONLY this part's score banner
+      const banner = document.getElementById(`v-quiz-part-score-${pIdx}`);
+      if (banner) { banner.classList.add('hidden'); banner.innerHTML = ''; }
+
+      // Clear ONLY state keys for this part index (e.g. "0-0", "0-1")
+      Object.keys(scrambleState).forEach(k => {
+        if (k.startsWith(`${pIdx}-`)) delete scrambleState[k];
+      });
+      Object.keys(matchingSelections).forEach(k => {
+        if (k.startsWith(`${pIdx}-`)) delete matchingSelections[k];
+      });
+
+      if (part.type === 'fill_blank' && Array.isArray(part.wordBank)) {
+        part.wordBank = shuffleArrayCopy(part.wordBank);
+      }
+      if (part.type === 'mcq' && Array.isArray(part.questions)) {
+        part.questions = part.questions.map(q => shuffleMcqOptionsForQuestion(q));
+      }
+      if (part.type === 'scramble' && Array.isArray(part.items)) {
+        part.items = part.items.map(it => ({
+          ...it,
+          scrambled: shuffleScrambleTiles(it.scrambled, it.answer)
+        }));
+      }
+      if (part.type === 'matching') {
+        const baseChoices = Array.isArray(part.choices) && part.choices.length
+          ? part.choices
+          : (part.pairs || []).map(pr => pr.right).filter(Boolean);
+        part._shuffledChoices = shuffleArrayCopy(baseChoices);
+      }
+
+      // Re-render ONLY #v-quiz-part-body-${pIdx} so other quiz parts & scores stay untouched
+      const partBody = document.getElementById(`v-quiz-part-body-${pIdx}`);
+      if (partBody && ['mcq', 'fill_blank', 'scramble', 'true_false', 'matching'].includes(part.type)) {
+        partBody.innerHTML = renderSingleQuizPartHtml(part, pIdx);
+      }
+
+      requestAnimationFrame(() => {
+        if (part.type === 'matching') {
+          (part.pairs || []).forEach((_, rIdx) => drawMatchingLine(pIdx, rIdx, -1, null));
+        }
+        if (part.type === 'scramble') {
+          (part.items || []).forEach((_, iIdx) => autoFitScrambleRow(`${pIdx}-${iIdx}`));
+        }
+      });
+    }
+
+    // Fullscreen Image Viewer Controller
+    (function initFullscreenImageViewer() {
+      const lightbox = document.getElementById('lesson-image-lightbox');
+      const stage = document.getElementById('lil-stage');
+      const frame = document.getElementById('lil-image-frame');
+      const imgEl = document.getElementById('lil-image-el');
+      const titleEl = document.getElementById('lil-title');
+      const captionEl = document.getElementById('lil-caption-label');
+      const zoomOutBtn = document.getElementById('lil-zoom-out');
+      const zoomInBtn = document.getElementById('lil-zoom-in');
+      const zoomResetBtn = document.getElementById('lil-zoom-reset');
+      const closeBtn = document.getElementById('lil-close-btn');
+
+      if (!lightbox || !stage || !frame || !imgEl) return;
+
+      let scale = 1;
+      let panX = 0;
+      let panY = 0;
+      let isDragging = false;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let movedDuringDrag = false;
+
+      const MIN_SCALE = 0.5;
+      const MAX_SCALE = 5;
+      const STEP_SCALE = 0.25;
+
+      function clampPan() {
+        const stageRect = stage.getBoundingClientRect();
+        const baseRect = frame.getBoundingClientRect();
+        const unscaledW = scale ? baseRect.width / scale : baseRect.width;
+        const unscaledH = scale ? baseRect.height / scale : baseRect.height;
+        const maxPanX = Math.max(80, ((unscaledW * scale) - stageRect.width) / 2 + 120);
+        const maxPanY = Math.max(80, ((unscaledH * scale) - stageRect.height) / 2 + 120);
+        panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
+        panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
+      }
+
+      function applyTransform(snap = false) {
+        if (snap) {
+          frame.classList.add('is-snapping');
+          setTimeout(() => frame.classList.remove('is-snapping'), 210);
+        }
+        clampPan();
+        frame.style.transform = `translate3d(${panX}px, ${panY}px, 0) scale(${scale})`;
+        if (zoomResetBtn) {
+          zoomResetBtn.textContent = `${Math.round(scale * 100)}%`;
+        }
+        stage.classList.toggle('is-zoomed', scale > 1);
+      }
+
+      function setZoom(nextScale, snap = true) {
+        scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, Number(nextScale.toFixed(2))));
+        if (scale <= 1) {
+          panX = 0;
+          panY = 0;
+        }
+        applyTransform(snap);
+      }
+
+      function openViewerFromImg(sourceImg) {
+        if (!sourceImg) return;
+        const rawSrc = sourceImg.currentSrc || sourceImg.getAttribute('src') || '';
+        if (!rawSrc) return;
+
+        hideLessonHoverTooltip();
+
+        const sectionEl = sourceImg.closest('section');
+        const sectionHeading = sectionEl?.querySelector('h3')?.textContent?.trim() || 'LESSON IMAGE';
+        const altText = (sourceImg.getAttribute('alt') || '').trim();
+
+        if (titleEl) {
+          titleEl.textContent = `${sectionHeading.toUpperCase()} VIEWER`;
+        }
+        if (captionEl) {
+          captionEl.textContent = altText ? altText.toUpperCase() : 'PICTURE';
+        }
+
+        scale = 1;
+        panX = 0;
+        panY = 0;
+        imgEl.src = normalizeHighResImageUrl(rawSrc);
+        imgEl.alt = altText || 'Expanded lesson image';
+        lightbox.style.left = '0';
+        lightbox.style.top = '0';
+        lightbox.style.transform = 'none';
+        lightbox.classList.add('is-open');
+        applyTransform(false);
+
+        // Automatically enter fullscreen on open so teacher gets immediate full-monitor view
+        try {
+          if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            if (lightbox.requestFullscreen) {
+              lightbox.requestFullscreen().catch(() => {});
+            } else if (lightbox.webkitRequestFullscreen) {
+              try { lightbox.webkitRequestFullscreen(); } catch (_) {}
+            }
+          }
+        } catch (_) {}
+      }
+
+      function closeViewer() {
+        isDragging = false;
+        isWindowDragging = false;
+        stage.classList.remove('is-dragging');
+        lightbox.classList.remove('is-open', 'is-window-dragging');
+        imgEl.src = '';
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+          try { document.webkitExitFullscreen(); } catch (_) {}
+        }
+      }
+
+      function findLessonImageAtPoint(clientX, clientY, target) {
+        if (target && typeof target.closest === 'function') {
+          const directImg = target.closest('.lesson-content img, .lesson-resource-media img');
+          if (directImg && !directImg.closest('.listening-voice-panel')) {
+            return directImg;
+          }
+        }
+        const imgs = document.querySelectorAll('.lesson-content img, .lesson-resource-media img');
+        for (const img of imgs) {
+          if (img.closest('.listening-voice-panel')) continue;
+          const r = img.getBoundingClientRect();
+          if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+            return img;
+          }
+        }
+        return null;
+      }
+
+      document.addEventListener('click', (event) => {
+        if (lightbox.classList.contains('is-open')) return;
+        const activeToolName = typeof currentTool !== 'undefined' ? currentTool : 'pointer';
+        if (['pencil', 'pen', 'highlighter', 'eraser'].includes(activeToolName)) return;
+
+        const targetImg = findLessonImageAtPoint(event.clientX, event.clientY, event.target);
+        if (!targetImg) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        openViewerFromImg(targetImg);
+      }, true);
+
+      zoomOutBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setZoom(scale - STEP_SCALE, true);
+      });
+
+      zoomInBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setZoom(scale + STEP_SCALE, true);
+      });
+
+      zoomResetBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setZoom(1, true);
+      });
+
+      closeBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeViewer();
+      });
+
+      // Draggable Viewer Window via Topbar (reposition anywhere on screen)
+      const topbar = lightbox.querySelector('.lil-topbar');
+      let isWindowDragging = false;
+      let winOffsetX = 0;
+      let winOffsetY = 0;
+
+      function positionLightboxAt(clientX, clientY) {
+        if (document.fullscreenElement || document.webkitFullscreenElement) return;
+        const rect = lightbox.getBoundingClientRect();
+        const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+        const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+        const nextLeft = Math.max(8, Math.min(maxLeft, clientX - winOffsetX));
+        const nextTop = Math.max(8, Math.min(maxTop, clientY - winOffsetY));
+        lightbox.style.transform = 'none';
+        lightbox.style.left = `${nextLeft}px`;
+        lightbox.style.top = `${nextTop}px`;
+      }
+
+      topbar?.addEventListener('pointerdown', (e) => {
+        if (!lightbox.classList.contains('is-open')) return;
+        if (e.button !== 0 || e.target.closest('button')) return;
+        if (document.fullscreenElement || document.webkitFullscreenElement) return;
+        const rect = lightbox.getBoundingClientRect();
+        isWindowDragging = true;
+        winOffsetX = e.clientX - rect.left;
+        winOffsetY = e.clientY - rect.top;
+        lightbox.style.transform = 'none';
+        lightbox.style.left = `${rect.left}px`;
+        lightbox.style.top = `${rect.top}px`;
+        lightbox.classList.add('is-window-dragging');
+        if (topbar.setPointerCapture) {
+          try { topbar.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        e.preventDefault();
+        e.stopPropagation();
+      });
+
+      topbar?.addEventListener('pointermove', (e) => {
+        if (!isWindowDragging) return;
+        positionLightboxAt(e.clientX, e.clientY);
+      });
+
+      const stopWindowDrag = (e) => {
+        if (!isWindowDragging) return;
+        isWindowDragging = false;
+        lightbox.classList.remove('is-window-dragging');
+        if (topbar && topbar.releasePointerCapture && e && e.pointerId !== undefined) {
+          try { topbar.releasePointerCapture(e.pointerId); } catch (_) {}
+        }
+      };
+
+      topbar?.addEventListener('pointerup', stopWindowDrag);
+      topbar?.addEventListener('pointercancel', stopWindowDrag);
+
+      stage.addEventListener('wheel', (e) => {
+        if (!lightbox.classList.contains('is-open')) return;
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? STEP_SCALE : -STEP_SCALE;
+        setZoom(scale + delta, false);
+      }, { passive: false });
+
+      stage.addEventListener('pointerdown', (e) => {
+        if (!lightbox.classList.contains('is-open')) return;
+        if (e.button !== 0) return;
+        isDragging = true;
+        movedDuringDrag = false;
+        dragStartX = e.clientX - panX;
+        dragStartY = e.clientY - panY;
+        stage.classList.add('is-dragging');
+        if (stage.setPointerCapture) {
+          try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+      });
+
+      stage.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const nextX = e.clientX - dragStartX;
+        const nextY = e.clientY - dragStartY;
+        if (Math.abs(nextX - panX) > 3 || Math.abs(nextY - panY) > 3) {
+          movedDuringDrag = true;
+        }
+        panX = nextX;
+        panY = nextY;
+        applyTransform(false);
+      });
+
+      const endDrag = (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        stage.classList.remove('is-dragging');
+        if (stage.releasePointerCapture && e && e.pointerId !== undefined) {
+          try { stage.releasePointerCapture(e.pointerId); } catch (_) {}
+        }
+      };
+
+      stage.addEventListener('pointerup', (e) => {
+        const wasClickOnBackdrop = !movedDuringDrag && e.target === stage;
+        endDrag(e);
+        if (wasClickOnBackdrop && scale <= 1) {
+          closeViewer();
+        }
+      });
+      stage.addEventListener('pointercancel', endDrag);
+
+      document.addEventListener('keydown', (e) => {
+        if (!lightbox.classList.contains('is-open')) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeViewer();
+        } else if (e.key === '+' || e.key === '=') {
+          e.preventDefault();
+          setZoom(scale + STEP_SCALE, true);
+        } else if (e.key === '-' || e.key === '_') {
+          e.preventDefault();
+          setZoom(scale - STEP_SCALE, true);
+        } else if (e.key === '0') {
+          e.preventDefault();
+          setZoom(1, true);
+        }
+      });
+
+    })();
+
+    function showError(message) {
+      document.getElementById('viewer-loading').classList.add('hidden');
+      const box = document.getElementById('viewer-error');
+      box.classList.remove('hidden');
+      box.textContent = message;
+    }
+  </script>
+</body>
+</html>

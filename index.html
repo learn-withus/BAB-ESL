@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BAB - ESL Teacher Dashboard</title>
+    <link rel="icon" type="image/png" href="images/favicon.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./css/style.css">
+
+    <style>
+        .td-hero-panel {
+            background: linear-gradient(135deg, var(--fallback-b1, oklch(var(--b1))) 0%, color-mix(in oklch, var(--fallback-p, oklch(var(--p))) 7%, var(--fallback-b1, oklch(var(--b1)))) 100%);
+        }
+        #sessions-table-body td,
+        #sessions-table-body th,
+        .table th,
+        .table td {
+            padding-top: 0.95rem;
+            padding-bottom: 0.95rem;
+            vertical-align: middle;
+        }
+        #sessions-table-body td:nth-child(5),
+        #sessions-table-body td:nth-child(6) {
+            white-space: nowrap;
+        }
+        #sessions-table-body tr {
+            transition: background-color 0.16s ease;
+        }
+        #sessions-table-body tr:hover {
+            background-color: color-mix(in oklch, var(--fallback-p, oklch(var(--p))) 4%, transparent);
+        }
+    </style>
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body class="bg-base-200 min-h-screen font-['Inter'] text-base-content">
+    <div class="drawer lg:drawer-open">
+        <input id="main-drawer" type="checkbox" class="drawer-toggle" />
+        <div class="drawer-content flex flex-col min-h-screen">
+            <header class="sticky top-0 z-40 w-full backdrop-blur-md bg-base-100/85 border-b border-base-300/80 shadow-xs">
+                <div id="topnav-placeholder" class="w-full"></div>
+            </header>
+
+            <div class="p-5 sm:p-6 lg:p-8 flex-1 flex flex-col gap-6 sm:gap-8 max-w-[1600px] mx-auto w-full">
+
+                <!-- Teacher Hero Banner + Live Clock & Progress KPIs -->
+                <section class="td-hero-panel relative overflow-hidden rounded-3xl border border-base-300/80 p-6 sm:p-8 shadow-sm">
+                    <div class="pointer-events-none absolute -right-16 -top-16 h-60 w-60 rounded-full bg-primary/10 blur-2xl"></div>
+                    <div class="pointer-events-none absolute -bottom-24 left-1/3 h-48 w-48 rounded-full bg-secondary/10 blur-2xl"></div>
+
+                    <div class="relative flex flex-col xl:flex-row xl:items-center xl:justify-between gap-6">
+                        <div class="space-y-2 max-w-2xl">
+                            <div class="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3.5 py-1 text-xs font-bold text-primary">
+                                <span class="h-2 w-2 rounded-full bg-primary animate-pulse"></span>
+                                Teacher Workspace
+                            </div>
+                            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-base-content flex items-center gap-2">
+                                Good Day, <span id="teacher-hero-name" class="text-primary">Teacher</span>! <span class="text-2xl">👋</span>
+                            </h1>
+                            <p class="text-xs sm:text-sm text-base-content/70 leading-relaxed">
+                                Ready for your lessons and student sessions today? Generate classroom links, manage your live queue, and track completed lessons.
+                            </p>
+                        </div>
+
+                        <!-- Live Clock + KPI Stat Cards -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 shrink-0">
+                            <!-- Live Philippine Standard Time Card -->
+                            <div class="flex items-center gap-3.5 rounded-2xl border border-base-300/90 bg-base-100/90 px-4 py-3.5 shadow-xs min-w-[215px]">
+                                <div class="relative w-11 h-11 rounded-full border-2 border-primary flex items-center justify-center analog-clock-mini bg-primary/5 shadow-xs shrink-0" id="mini-clock">
+                                    <div class="w-1.5 h-1.5 bg-primary rounded-full absolute clock-center-dot"></div>
+                                </div>
+                                <div class="min-w-0">
+                                    <div id="ph-date" class="text-[11px] font-bold text-base-content/80 truncate">LOADING...</div>
+                                    <div id="ph-time" class="text-primary font-extrabold text-sm sm:text-base tracking-tight">00:00:00 AM</div>
+                                    <div class="text-base-content/50 text-[10px] font-semibold uppercase tracking-wider">Philippine Time</div>
+                                </div>
+                            </div>
+
+                            <!-- Completed Lessons Stat -->
+                            <div class="rounded-2xl border border-base-300/90 bg-base-100/90 px-4 py-3.5 shadow-xs flex flex-col justify-between min-w-[165px]">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-base-content/55">Completed</span>
+                                    <span class="badge badge-success badge-xs text-white font-bold px-2 py-2 gap-1">
+                                        <i class="fa-solid fa-arrow-trend-up text-[9px]"></i> On Track
+                                    </span>
+                                </div>
+                                <div id="completed-lessons-text" class="text-xl sm:text-2xl font-extrabold text-base-content mt-1">0 Lessons</div>
+                                <p class="text-[11px] text-base-content/50">Tracked student sessions</p>
+                            </div>
+
+                            <!-- Upcoming Class Sessions / Booking Count -->
+                            <div class="rounded-2xl border border-base-300/90 bg-base-100/90 px-4 py-3.5 shadow-xs flex flex-col justify-between min-w-[175px]">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-base-content/55">Upcoming Sessions</span>
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-xl bg-primary/10 text-primary text-xs">
+                                        <i class="fa-solid fa-calendar-check"></i>
+                                    </span>
+                                </div>
+                                <div id="upcoming-sessions-count" class="text-xl sm:text-2xl font-extrabold text-primary mt-1">0 Sessions</div>
+                                <p id="upcoming-sessions-subtext" class="text-[11px] text-base-content/50">0 booked classes</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Main Workspace Grid: Class Link Generator + Quick Teaching Tools -->
+                <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 items-stretch w-full">
+
+                    <!-- Generate Google Meet Class Link Card -->
+                    <div class="card bg-base-100 shadow-sm border border-base-300/90 rounded-3xl p-6 sm:p-8 xl:col-span-2 flex flex-col justify-between">
+                        <div>
+                            <div class="flex flex-wrap items-center justify-between gap-3 pb-5 mb-5 border-b border-base-200">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-11 h-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center text-lg shadow-xs">
+                                        <i class="fa-solid fa-video"></i>
+                                    </span>
+                                    <div>
+                                        <h2 class="text-base sm:text-lg font-extrabold text-base-content leading-tight">Generate Google Meet Class Link</h2>
+                                        <p class="text-xs text-base-content/60 mt-0.5">Schedule a student session and auto-create a classroom link</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <form id="schedule-session-form" class="flex flex-col gap-5">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                                    <div class="form-control">
+                                        <label for="session-student-select" class="text-xs font-bold text-base-content/75 flex items-center gap-1.5 mb-2">
+                                            <i class="fa-solid fa-user-graduate text-primary"></i> Student
+                                        </label>
+                                        <select id="session-student-select" class="select select-bordered w-full rounded-xl text-sm bg-base-200/40 focus:bg-base-100 focus:border-primary" required>
+                                            <option value="">Select Student...</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-control">
+                                        <label for="session-date" class="text-xs font-bold text-base-content/75 flex items-center gap-1.5 mb-2">
+                                            <i class="fa-regular fa-calendar text-primary"></i> Session Date
+                                        </label>
+                                        <input type="date" id="session-date" class="input input-bordered w-full rounded-xl text-sm bg-base-200/40 focus:bg-base-100 focus:border-primary" required />
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
+                                    <div class="form-control">
+                                        <label for="session-lesson-input" class="text-xs font-bold text-base-content/75 flex items-center gap-1.5 mb-2">
+                                            <i class="fa-solid fa-book-open text-primary"></i> Lesson Title / Topic
+                                        </label>
+                                        <input type="text" id="session-lesson-input" list="lesson-suggestions" placeholder="Type custom title or select lesson..." class="input input-bordered w-full rounded-xl text-sm bg-base-200/40 focus:bg-base-100 focus:border-primary" required />
+                                        <datalist id="lesson-suggestions"></datalist>
+                                    </div>
+                                    <div class="form-control">
+                                        <label for="session-time" class="text-xs font-bold text-base-content/75 flex items-center gap-1.5 mb-2">
+                                            <i class="fa-regular fa-clock text-primary"></i> Start Time
+                                        </label>
+                                        <input type="time" id="session-time" class="input input-bordered w-full rounded-xl text-sm bg-base-200/40 focus:bg-base-100 focus:border-primary" required />
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="pt-6 mt-6 border-t border-base-200/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+                            <p class="text-xs text-base-content/55 flex items-center gap-1.5">
+                                <i class="fa-solid fa-circle-info text-primary"></i> Sessions appear immediately in your student's dashboard.
+                            </p>
+                            <button type="submit" form="schedule-session-form" id="btn-create-session" class="btn btn-primary rounded-xl gap-2 px-7 text-white font-bold shadow-sm w-full sm:w-auto">
+                                <i class="fa-solid fa-paper-plane" id="btn-icon"></i> <span id="btn-text">Generate Link</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Teacher Quick Guide & Shortcuts Card -->
+                    <div class="card bg-base-100 shadow-sm border border-base-300/90 rounded-3xl p-6 sm:p-7 flex flex-col justify-between gap-5">
+                        <div class="space-y-4">
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-11 h-11 rounded-2xl bg-secondary/10 text-secondary flex items-center justify-center text-lg">
+                                        <i class="fa-solid fa-bolt"></i>
+                                    </span>
+                                    <div>
+                                        <h3 class="text-base font-extrabold text-base-content">Quick Actions</h3>
+                                        <p class="text-xs text-base-content/60">Teaching workflow shortcuts</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="space-y-2.5">
+                                <a href="pages/book-menu.html" class="group flex items-center justify-between rounded-2xl border border-base-300/80 bg-base-200/45 p-3.5 transition hover:border-primary/40 hover:bg-base-200/80">
+                                    <div class="flex items-center gap-3">
+                                        <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary text-sm">
+                                            <i class="fa-solid fa-book"></i>
+                                        </span>
+                                        <div>
+                                            <div class="text-xs sm:text-sm font-bold text-base-content group-hover:text-primary transition-colors">Browse Curriculum Books</div>
+                                            <div class="text-[11px] text-base-content/55">Open interactive slides &amp; dialogues</div>
+                                        </div>
+                                    </div>
+                                    <i class="fa-solid fa-chevron-right text-xs text-base-content/40 group-hover:text-primary group-hover:translate-x-0.5 transition-all"></i>
+                                </a>
+
+                                <a href="pages/my-schedule.html" class="group flex items-center justify-between rounded-2xl border border-base-300/80 bg-base-200/45 p-3.5 transition hover:border-primary/40 hover:bg-base-200/80">
+                                    <div class="flex items-center gap-3">
+                                        <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-info/10 text-info text-sm">
+                                            <i class="fa-solid fa-calendar-week"></i>
+                                        </span>
+                                        <div>
+                                            <div class="text-xs sm:text-sm font-bold text-base-content group-hover:text-primary transition-colors">Manage Availability Slots</div>
+                                            <div class="text-[11px] text-base-content/55">Set open booking times for students</div>
+                                        </div>
+                                    </div>
+                                    <i class="fa-solid fa-chevron-right text-xs text-base-content/40 group-hover:text-primary group-hover:translate-x-0.5 transition-all"></i>
+                                </a>
+
+                                <a href="pages/lesson-history.html" class="group flex items-center justify-between rounded-2xl border border-base-300/80 bg-base-200/45 p-3.5 transition hover:border-primary/40 hover:bg-base-200/80">
+                                    <div class="flex items-center gap-3">
+                                        <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-success/10 text-success text-sm">
+                                            <i class="fa-solid fa-check-double"></i>
+                                        </span>
+                                        <div>
+                                            <div class="text-xs sm:text-sm font-bold text-base-content group-hover:text-primary transition-colors">Completed Lesson Records</div>
+                                            <div class="text-[11px] text-base-content/55">Review past sessions &amp; notes</div>
+                                        </div>
+                                    </div>
+                                    <i class="fa-solid fa-chevron-right text-xs text-base-content/40 group-hover:text-primary group-hover:translate-x-0.5 transition-all"></i>
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="rounded-2xl border border-primary/20 bg-primary/5 p-3.5 text-xs text-base-content/75 flex items-start gap-2.5">
+                            <i class="fa-solid fa-lightbulb text-primary mt-0.5"></i>
+                            <span>Tip: Toggle <strong>Booking Open</strong> in the top bar whenever you're ready to accept new student requests.</span>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Scheduled Class Sessions Table Card -->
+                <section class="card bg-base-100 shadow-sm border border-base-300/90 rounded-3xl p-6 sm:p-8 w-full">
+                    <div class="flex flex-wrap justify-between items-center gap-3 pb-4 border-b border-base-200 mb-4">
+                        <div class="flex items-center gap-3">
+                            <span class="flex items-center justify-center w-11 h-11 bg-primary/10 text-primary rounded-2xl text-base shadow-xs">
+                                <i class="fa-solid fa-list-check"></i>
+                            </span>
+                            <div>
+                                <h3 class="font-extrabold text-lg sm:text-xl text-base-content leading-tight">Scheduled Class Sessions</h3>
+                                <p class="text-xs text-base-content/60 mt-0.5">Edit Google Meet links or mark completed classes as done</p>
+                            </div>
+                        </div>
+                        <span class="badge badge-success font-bold text-xs text-white px-3.5 py-3 rounded-xl shadow-xs" id="active-class-count-badge">0 Active Classes</span>
+                    </div>
+
+                    <div class="overflow-x-auto w-full rounded-2xl border border-base-200">
+                        <table class="table w-full text-sm">
+                            <thead class="bg-base-200/70">
+                                <tr class="text-base-content/75 text-xs uppercase tracking-wider border-b border-base-300">
+                                    <th>Student</th>
+                                    <th>Lesson</th>
+                                    <th>Date</th>
+                                    <th>Time</th>
+                                    <th class="text-center">Meet Link</th>
+                                    <th class="text-center">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sessions-table-body">
+                                <tr>
+                                    <td colspan="6" class="text-center py-10 text-base-content/50 font-medium">
+                                        <span class="loading loading-spinner loading-md text-primary mr-2 align-middle"></span>
+                                        Loading scheduled sessions...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+
+        <div class="drawer-side z-[999] overflow-visible">
+            <label for="main-drawer" aria-label="close sidebar" class="drawer-overlay"></label>
+            <div id="navbar-placeholder" class="menu p-4 w-64 lg:w-20 min-h-full bg-base-100 text-base-content border-r border-base-300 flex flex-col gap-2 overflow-visible">
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container" class="toast toast-end toast-bottom z-50"></div>
+
+    <div class="modal" id="link-modal">
+        <div class="modal-box max-w-md bg-base-100 border border-base-300 p-6 shadow-2xl rounded-3xl">
+            <h3 class="font-bold text-lg mb-1 flex items-center gap-2 text-primary">
+                <i class="fa-solid fa-video"></i> Google Meet Class Link
+            </h3>
+            <p class="text-xs text-base-content/60 mb-4">Join your live session or copy the meeting link below.</p>
+
+            <div class="bg-base-200/70 rounded-2xl p-3.5 mb-4 text-xs space-y-1 border border-base-300/70">
+                <div><span class="font-bold text-base-content/70">Student:</span> <span id="modal-detail-student" class="font-semibold">N/A</span></div>
+                <div><span class="font-bold text-base-content/70">Lesson:</span> <span id="modal-detail-title" class="font-semibold">N/A</span></div>
+                <div><span class="font-bold text-base-content/70">When:</span> <span id="modal-detail-date" class="font-semibold">N/A</span> • <span id="modal-detail-time" class="font-semibold text-primary">N/A</span></div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <input type="text" id="modal-link-input" class="input input-bordered input-sm flex-1 text-xs rounded-xl" readonly>
+                <button type="button" id="copy-link-btn" class="btn btn-sm btn-outline rounded-xl gap-1">
+                    <i class="fa-solid fa-copy"></i> Copy
+                </button>
+            </div>
+
+            <div class="modal-action mt-5 pt-3 border-t border-base-200 flex justify-end gap-2">
+                <button type="button" onclick="closeLinkModal()" class="btn btn-sm btn-ghost rounded-xl">Close</button>
+                <a id="modal-join-btn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary text-white rounded-xl gap-1.5">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Meet Link
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="confirm-modal">
+        <div class="modal-box text-center shadow-xl border border-base-300 rounded-3xl">
+            <h3 class="text-lg font-bold">Mark Class as Complete?</h3>
+            <p class="text-xs text-base-content/60 mt-1 mb-4">This will record the lesson as completed and clear it from active schedules.</p>
+            <div class="modal-action justify-center gap-2">
+                <button id="modal-cancel-btn" class="btn btn-sm rounded-xl">Cancel</button>
+                <button id="modal-confirm-btn" class="btn btn-sm btn-success text-white rounded-xl">Confirm Done</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="edit-session-modal">
+        <div class="modal-box max-w-lg bg-base-100 border border-base-300 p-6 sm:p-8 shadow-2xl rounded-3xl">
+            <h3 class="font-bold text-lg mb-1 flex items-center gap-2 text-primary">
+                <i class="fa-solid fa-video"></i> Manage Class &amp; Google Meet Link
+            </h3>
+            <p class="text-xs text-base-content/60 mb-5">Update timing details or set the Google Meet URL for this session.</p>
+
+            <form id="edit-session-form" onsubmit="saveSessionLink(event)" class="space-y-4">
+                <input type="hidden" id="edit-session-id">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="form-control">
+                        <label class="label text-xs font-semibold py-1"><span class="label-text">Date</span></label>
+                        <input type="date" id="edit-session-date" class="input input-bordered input-sm w-full rounded-xl bg-base-200/40">
+                    </div>
+                    <div class="form-control">
+                        <label class="label text-xs font-semibold py-1"><span class="label-text">Time Slot</span></label>
+                        <input type="time" id="edit-session-time" class="input input-bordered input-sm w-full rounded-xl bg-base-200/40">
+                    </div>
+                </div>
+
+                <div class="form-control">
+                    <label class="label text-xs font-semibold py-1"><span class="label-text">Lesson Topic / Title</span></label>
+                    <input type="text" id="edit-session-lesson" class="input input-bordered input-sm w-full rounded-xl bg-base-200/40" placeholder="e.g. Festival / Free Conversation">
+                </div>
+
+                <div class="form-control">
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="label text-xs font-semibold py-0"><span class="label-text">Google Meet URL</span></label>
+                        <button type="button" onclick="autoGenerateMeetUrl()" class="btn btn-xs btn-outline btn-primary rounded-lg gap-1">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> Auto Generate
+                        </button>
+                    </div>
+                    <input type="url" id="edit-session-link" class="input input-bordered input-sm w-full rounded-xl bg-base-200/40" placeholder="https://meet.google.com/abc-defg-hij" required>
+                </div>
+
+                <div class="modal-action pt-3">
+                    <button type="button" onclick="closeEditSessionModal()" class="btn btn-sm rounded-xl">Cancel</button>
+                    <button type="submit" id="save-link-btn" class="btn btn-primary btn-sm rounded-xl gap-2 text-white shadow-sm">
+                        <i class="fa-solid fa-paper-plane"></i> Save &amp; Generate Link
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const rawTeacherName = localStorage.getItem('teacherName') || localStorage.getItem('name') || localStorage.getItem('username') || '';
+            const heroNameEl = document.getElementById('teacher-hero-name');
+            if (heroNameEl && rawTeacherName) {
+                heroNameEl.textContent = rawTeacherName.charAt(0).toUpperCase() + rawTeacherName.slice(1);
+            }
+        });
+    </script>
+    <script src="./scripts/nav.js"></script>
+    <script src="./scripts/topnav.js"></script>
+    <script src="./scripts/script.js"></script>
+</body>
+</html>

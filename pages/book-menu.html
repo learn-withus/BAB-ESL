@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BAB ESL | Lesson Library</title>
+  <link rel="icon" type="image/png" href="../images/favicon.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" type="text/css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .bm-book-desc {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .lib-hero-banner {
+      background: linear-gradient(125deg, #ffffff 0%, #eef2ff 55%, #e0e7ff 100%);
+      border: 1px solid #dbeafe;
+      border-radius: 1.5rem;
+    }
+    .lib-books-loader {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.9rem;
+      min-height: 320px;
+      padding: 2.5rem 1.5rem;
+    }
+    .lib-book-stage {
+      position: relative;
+      width: 84px;
+      height: 58px;
+      perspective: 260px;
+    }
+    .lib-book-base {
+      position: absolute;
+      inset: 0;
+      border-radius: 7px;
+      background: #ffffff;
+      border: 2px solid #4635e3;
+      box-shadow: 0 8px 20px rgba(70, 53, 227, 0.14);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      overflow: hidden;
+    }
+    .lib-book-left {
+      border-right: 1.5px solid rgba(70, 53, 227, 0.25);
+      background: linear-gradient(90deg, #eef2ff 0%, #ffffff 100%);
+    }
+    .lib-book-right {
+      background: linear-gradient(270deg, #eef2ff 0%, #ffffff 100%);
+    }
+    .lib-book-sheet {
+      position: absolute;
+      top: 2px;
+      left: 50%;
+      width: calc(50% - 2px);
+      height: calc(100% - 4px);
+      transform-origin: left center;
+      transform-style: preserve-3d;
+      border-radius: 0 5px 5px 0;
+      background: linear-gradient(90deg, #ffffff 0%, #e0e7ff 100%);
+      border: 1.5px solid rgba(70, 53, 227, 0.45);
+      border-left: none;
+      animation: libFlipBook 1.15s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+    }
+    .lib-book-sheet.s2 { animation-delay: 0.38s; opacity: 0.85; }
+    .lib-book-sheet.s3 { animation-delay: 0.76s; opacity: 0.65; }
+    @keyframes libFlipBook {
+      0% { transform: rotateY(0deg); }
+      50% { transform: rotateY(-165deg); }
+      100% { transform: rotateY(0deg); }
+    }
+    .lib-book-card {
+      border-radius: 1.25rem;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .lib-book-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 14px 28px rgba(15, 23, 42, 0.08);
+      border-color: #c7d2fe;
+    }
+  </style>
+  <link rel="stylesheet" href="../css/responsive.css">
+</head>
+<body class="min-h-screen bg-base-200">
+  <div class="drawer lg:drawer-open min-h-screen">
+    <input id="main-drawer" type="checkbox" class="drawer-toggle">
+    <div class="drawer-content flex min-h-screen flex-col">
+      <header class="sticky top-0 z-40 border-b border-base-300 bg-base-100/90 backdrop-blur"><div id="topnav-placeholder"></div></header>
+      <main class="mx-auto w-full max-w-7xl flex-1 space-y-5 p-4 sm:p-6">
+        <div class="lib-hero-banner p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5 shadow-xs">
+          <div class="flex items-start sm:items-center gap-4">
+            <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary text-2xl border border-primary/20">
+              <i class="fa-solid fa-book-open-reader"></i>
+            </span>
+            <div>
+              <h1 class="text-2xl font-black sm:text-3xl tracking-tight">Lesson Library</h1>
+              <p class="mt-0.5 text-sm text-base-content/65">Explore interactive teaching materials, speaking decks, and student books.</p>
+            </div>
+          </div>
+        </div>
+        <div id="book-error" class="alert alert-error hidden"></div>
+        <div id="book-grid" class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div class="col-span-full lib-books-loader">
+            <div class="lib-book-stage" aria-hidden="true">
+              <div class="lib-book-base">
+                <div class="lib-book-left"></div>
+                <div class="lib-book-right"></div>
+              </div>
+              <div class="lib-book-sheet"></div>
+              <div class="lib-book-sheet s2"></div>
+              <div class="lib-book-sheet s3"></div>
+            </div>
+            <p class="text-xs font-bold text-base-content/65">Loading books...</p>
+          </div>
+        </div>
+      </main>
+    </div>
+    <div class="drawer-side z-[900]"><label for="main-drawer" class="drawer-overlay" aria-label="close sidebar"></label><div id="navbar-placeholder" class="menu min-h-full w-64 border-r border-base-300 bg-base-100 p-4 lg:w-20"></div></div>
+  </div>
+  <script src="../scripts/config.js"></script><script src="../scripts/lesson-api.js"></script><script src="../scripts/nav.js"></script><script src="../scripts/topnav.js"></script>
+  <script>
+    let allBooks = [];
+    const booksFetchPromise = (typeof LessonAPI !== 'undefined' && typeof LessonAPI.listBooks === 'function')
+      ? LessonAPI.listBooks().catch(err => ({ status: 'error', message: err?.message || 'Could not load books.' }))
+      : null;
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', loadLibrary);
+    } else {
+      loadLibrary();
+    }
+
+    function decodeHtmlEntities(str) {
+      const txt = document.createElement('textarea');
+      txt.innerHTML = String(str ?? '');
+      return txt.value;
+    }
+
+    function cleanBookDescription(rawDesc) {
+      let text = String(rawDesc || '');
+      for (let i = 0; i < 3; i += 1) {
+        text = decodeHtmlEntities(text);
+      }
+      text = text.split(/<!--|%3C!--|OVERVIEW_CARDS_JSON/i)[0];
+      text = text.replace(/\s+/g, ' ').trim();
+      text = text.replace(/(\S{28})(?=\S)/g, '$1 ');
+      return text || 'Open this book to view its lesson topics.';
+    }
+
+    function resolveBookCover(book) {
+      if (!book) return '';
+      let candidate = String(
+        book.coverDataUrl ||
+        book.coverSrc ||
+        book.coverUrl ||
+        book.coverImage ||
+        book.cover ||
+        ''
+      ).trim();
+      if (!candidate) return '';
+      const driveMatch = candidate.match(/(?:drive\.google\.com\/(?:file\/d\/|open\?[^#]*[?&]id=|uc\?[^#]*[?&]id=|thumbnail\?[^#]*[?&]id=)|docs\.google\.com\/file\/d\/|lh3\.googleusercontent\.com\/d\/)([a-zA-Z0-9_-]{15,})/i);
+      if (driveMatch && driveMatch[1]) {
+        candidate = `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w1000`;
+      }
+      if (/^(data:image\/|https?:\/\/|\.\.\/|\.\/|\/)/i.test(candidate)) return candidate;
+      if (/^[A-Za-z0-9+/=]{120,}$/.test(candidate.replace(/\s+/g, ''))) {
+        return 'data:image/jpeg;base64,' + candidate.replace(/\s+/g, '');
+      }
+      return candidate;
+    }
+
+    function withTimeout(promise, ms = 3500) {
+      return Promise.race([
+        promise,
+        new Promise(resolve => setTimeout(() => resolve(null), ms))
+      ]);
+    }
+
+    function preloadSingleImage(src, timeoutMs = 2500) {
+      return new Promise(resolve => {
+        if (!src) { resolve(false); return; }
+        const img = new Image();
+        let settled = false;
+        const done = ok => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(ok);
+        };
+        const timer = setTimeout(() => done(true), timeoutMs);
+        img.onload = () => {
+          if (typeof img.decode === 'function') {
+            img.decode().then(() => done(true)).catch(() => done(true));
+          } else {
+            done(true);
+          }
+        };
+        img.onerror = () => done(false);
+        img.src = src;
+      });
+    }
+
+    async function loadAllBookCovers(booksList) {
+      const list = Array.isArray(booksList) ? booksList : [];
+      await Promise.all(list.map(async book => {
+        if (!book) return;
+        let cover = resolveBookCover(book);
+        if (!cover && book.bookKey && typeof LessonAPI.getBookCover === 'function') {
+          const res = await withTimeout(LessonAPI.getBookCover(book.bookKey).catch(() => null), 3500);
+          if (res) {
+            const fetched = res.coverDataUrl || res.coverSrc || res.coverUrl || res.coverImage || '';
+            if (fetched) {
+              book.coverSrc = fetched;
+              cover = resolveBookCover(book);
+            }
+          }
+        }
+        const finalSrc = cover || '../images/bab.png';
+        book.resolvedCoverSrc = finalSrc;
+        await preloadSingleImage(finalSrc, 2500);
+      }));
+    }
+
+    async function loadLibrary() {
+      const grid = document.getElementById('book-grid');
+      const errorBox = document.getElementById('book-error');
+      if (errorBox) {
+        errorBox.classList.add('hidden');
+        errorBox.textContent = '';
+      }
+
+      const hardSafetyTimer = setTimeout(() => {
+        if (grid && grid.querySelector('.lib-books-loader')) {
+          renderBooks();
+        }
+      }, 36000);
+
+      try {
+        const req = booksFetchPromise || LessonAPI.listBooks();
+        const result = await withTimeout(req, 35000);
+        if (!result) {
+          allBooks = [];
+          renderBooks();
+          return;
+        }
+        if (result.status !== 'success') {
+          throw new Error(result.message || 'Could not load books.');
+        }
+        allBooks = Array.isArray(result.books) ? result.books : [];
+        // Fetch custom book covers and decode cover images BEFORE dismissing the spinner
+        await withTimeout(loadAllBookCovers(allBooks), 5500);
+        renderBooks();
+      } catch (error) {
+        allBooks = [];
+        if (grid) {
+          grid.innerHTML = `<div class="col-span-full rounded-2xl border border-dashed border-base-300 bg-base-100 p-10 text-center"><p class="text-sm font-semibold text-error">${LessonAPI.escapeHtml(error.message || 'Unable to load books.')}</p><button type="button" class="btn btn-primary btn-sm mt-4 text-white" onclick="loadLibrary()">Try Again</button></div>`;
+        }
+        if (errorBox) {
+          errorBox.classList.remove('hidden');
+          errorBox.textContent = error.message || 'Unable to load books.';
+        }
+      } finally {
+        clearTimeout(hardSafetyTimer);
+      }
+    }
+
+    function populateCategoryFilter(permittedBooks) {
+      const select = document.getElementById('lib-category-filter');
+      if (!select) return;
+      const currentVal = select.value;
+      const cats = Array.from(new Set(permittedBooks.map(b => String(b.category || '').trim()).filter(Boolean))).sort();
+      select.innerHTML = '<option value="">All Categories</option>' + cats.map(c => `<option value="${LessonAPI.escapeHtml(c)}">${LessonAPI.escapeHtml(c)}</option>`).join('');
+      if (cats.includes(currentVal)) select.value = currentVal;
+    }
+
+    function renderBooks() {
+      const grid = document.getElementById('book-grid');
+      if (!grid) return;
+      const role = String(localStorage.getItem('role') || localStorage.getItem('userRole') || '1').toLowerCase();
+      const canSeeAll = ['2','3','teacher','admin'].includes(role);
+      const allowed = (localStorage.getItem('books') || '').split(/[,|\n]+/).map(LessonAPI.slugify).filter(Boolean);
+      const permittedBooks = allBooks.filter(book => canSeeAll || allowed.includes(LessonAPI.slugify(book.bookKey)));
+      populateCategoryFilter(permittedBooks);
+
+      const query = String(document.getElementById('lib-search-input')?.value || '').trim().toLowerCase();
+      const selectedCat = String(document.getElementById('lib-category-filter')?.value || '').trim();
+
+      const filtered = permittedBooks.filter(book => {
+        const matchesCat = !selectedCat || String(book.category || '').trim() === selectedCat;
+        const hay = `${book.title || ''} ${book.category || ''} ${cleanBookDescription(book.description)}`.toLowerCase();
+        const matchesQuery = !query || hay.includes(query);
+        return matchesCat && matchesQuery;
+      });
+
+      const badgeEl = document.getElementById('lib-count-badge');
+      if (badgeEl) badgeEl.textContent = String(filtered.length);
+
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="col-span-full rounded-2xl border border-dashed border-base-300 bg-base-100 p-12 text-center"><i class="fa-solid fa-book-open mb-3 text-3xl text-base-content/40"></i><h2 class="font-bold">No matching books found</h2><p class="mt-1 text-sm text-base-content/60">Try clearing your search or category filter, or contact your administrator for book access.</p></div>`;
+        return;
+      }
+      grid.innerHTML = '';
+      filtered.forEach(book => {
+        const card = document.createElement('article');
+        card.className = 'book-card lib-book-card card overflow-hidden flex flex-col';
+        card.dataset.bookKey = book.bookKey;
+        const coverSrc = book.resolvedCoverSrc || resolveBookCover(book) || '../images/bab.png';
+        const cleanDesc = cleanBookDescription(book.description);
+        const lessonCount = Number(book.lessonCount) || 0;
+        const levelNum = Number(book.levels) || 1;
+        card.innerHTML = `
+          <figure class="relative h-52 bg-base-200 overflow-hidden"><img class="book-cover h-full w-full object-cover transition-transform duration-300 hover:scale-105" src="${LessonAPI.escapeHtml(coverSrc)}" alt="${LessonAPI.escapeHtml(book.title)} cover"><span class="absolute left-3 top-3 badge badge-primary badge-sm font-bold text-white shadow">${LessonAPI.escapeHtml(book.category || 'Book')}</span><span class="absolute right-3 top-3  backdrop-blur-xs"></span></figure>
+          <div class="card-body p-5 flex-1 flex flex-col justify-between"><div><h2 class="card-title text-base font-extrabold text-base-content">${LessonAPI.escapeHtml(book.title)}</h2><p class="bm-book-desc mt-1.5 text-xs text-base-content/65 leading-relaxed">${LessonAPI.escapeHtml(cleanDesc)}</p></div><div><div class="mt-4 pt-3 border-t border-base-200 flex items-center justify-between text-[11px] font-semibold text-base-content/60"><span><i class="fa-solid fa-layer-group text-primary mr-1"></i>${lessonCount} lesson topic${lessonCount === 1 ? '' : 's'}</span><span class="text-primary font-bold">Interactive</span></div><div class="card-actions mt-3"><a class="btn btn-primary btn-sm w-full rounded-xl text-white font-bold shadow-xs" href="../book-view.html?bookKey=${encodeURIComponent(book.bookKey)}"><i class="fa-solid fa-book-open"></i> Open book</a></div></div></div>`;
+        grid.appendChild(card);
+      });
+    }
+  </script>
+</body>
+</html>

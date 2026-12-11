@@ -798,6 +798,47 @@
             document.getElementById('edit-user-modal').close();
         }
 
+        function buildCompactBooksString(tokensSet) {
+            const tokens = Array.from(tokensSet || []).map(t => String(t || '').trim()).filter(Boolean);
+            if (tokens.some(t => t.toUpperCase() === '*ALL_BOOKS*')) {
+                return '*ALL_BOOKS*';
+            }
+
+            const wholeBooks = new Set();
+            const lessonsByBook = new Map();
+
+            tokens.forEach(token => {
+                if (token.includes(':')) {
+                    const parts = token.split(':');
+                    const bKey = LessonAPI.slugify(parts[0]);
+                    const lId = parts.slice(1).join(':').trim();
+                    if (bKey && lId) {
+                        if (!lessonsByBook.has(bKey)) lessonsByBook.set(bKey, new Set());
+                        lessonsByBook.get(bKey).add(lId);
+                    }
+                } else {
+                    const bKey = LessonAPI.slugify(token);
+                    if (bKey) wholeBooks.add(bKey);
+                }
+            });
+
+            lessonsByBook.forEach((selectedIds, bKey) => {
+                const knownLessons = Array.isArray(bookLessonsMap[bKey]) ? bookLessonsMap[bKey] : [];
+                const allIds = knownLessons.map(l => String(l.id || '').trim()).filter(Boolean);
+                if (allIds.length > 0 && allIds.every(id => selectedIds.has(id))) {
+                    wholeBooks.add(bKey);
+                    lessonsByBook.delete(bKey);
+                }
+            });
+
+            const compacted = Array.from(wholeBooks);
+            lessonsByBook.forEach((selectedIds, bKey) => {
+                selectedIds.forEach(lId => compacted.push(`${bKey}:${lId}`));
+            });
+
+            return compacted.join(',');
+        }
+
         function submitEditUser(e) {
             e.preventDefault();
             const saveBtn = document.getElementById('edit-save-btn');
@@ -811,28 +852,32 @@
             const accessMode = document.getElementById('edit-access-mode')?.value || 'custom';
             const books = accessMode === 'all'
                 ? '*ALL_BOOKS*'
-                : Array.from(selectedBooksSet).filter(t => t !== '*ALL_BOOKS*').join(',');
+                : buildCompactBooksString(selectedBooksSet);
 
             const callbackName = 'admin_edit_cb_' + Math.round(Math.random() * 1000000);
-            window[callbackName] = function(res) {
+            const cleanup = (scriptEl) => {
+                delete window[callbackName];
+                if (scriptEl && scriptEl.parentNode) scriptEl.parentNode.removeChild(scriptEl);
                 saveBtn.disabled = false;
                 saveBtn.textContent = "Save Changes";
-                closeEditUserModal();
-
-                showToast(`Account "${username}" updated!`, "success");
-                fetchUserAccounts();
-                delete window[callbackName];
             };
 
             const script = document.createElement('script');
-            script.src = `${API_URL}?action=editAccount&oldUsername=${encodeURIComponent(oldUsername)}&username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}&role=${encodeURIComponent(role)}&books=${encodeURIComponent(books)}&callback=${callbackName}`;
-            script.onerror = function() {
-                saveBtn.disabled = false;
-                saveBtn.textContent = "Save Changes";
+            window[callbackName] = function(res) {
+                cleanup(script);
+                if (!res || res.status !== 'success') {
+                    showToast(res?.message || `Could not save changes for "${username}".`, "error");
+                    return;
+                }
                 closeEditUserModal();
                 showToast(`Account "${username}" updated!`, "success");
                 fetchUserAccounts();
-                delete window[callbackName];
+            };
+
+            script.src = `${API_URL}?action=editAccount&oldUsername=${encodeURIComponent(oldUsername)}&username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}&role=${encodeURIComponent(role)}&books=${encodeURIComponent(books)}&callback=${callbackName}`;
+            script.onerror = function() {
+                cleanup(script);
+                showToast(`Network or script error while saving "${username}". Please try again.`, "error");
             };
             document.body.appendChild(script);
         }

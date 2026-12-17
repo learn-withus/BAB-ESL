@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BAB ESL — Speaking Test Demo</title>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <style>
+    [data-validate-block].is-correct { border-color: #10b981 !important; background-color: #ecfdf5 !important; }
+    [data-validate-block].is-wrong { border-color: #f43f5e !important; background-color: #fff1f2 !important; }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen p-4 sm:p-8 text-slate-800">
+  <div class="max-w-3xl mx-auto space-y-6">
+    <div class="rounded-2xl bg-white p-6 shadow-sm border border-slate-200 space-y-4">
+      <div>
+        <h1 class="text-xl font-extrabold text-indigo-700"><i class="fa-solid fa-microphone mr-2"></i>Speaking Test (Mic &amp; Accuracy Score)</h1>
+        <p class="text-sm text-slate-600 mt-1">
+          Click <strong>Speak Answer</strong> and answer using your microphone, or type a sentence below to test wildcard pattern matching and accuracy scoring.
+        </p>
+      </div>
+      <div id="speaking-demo-host" class="space-y-4"></div>
+      <div class="flex flex-wrap gap-2 pt-2">
+        <button type="button" class="btn btn-sm bg-indigo-600 hover:bg-indigo-700 text-white border-0" onclick="checkAllSpeaking()">Check All Answers</button>
+        <button type="button" class="btn btn-sm btn-ghost border border-slate-300" onclick="resetAllSpeaking()">Reset</button>
+      </div>
+      <div id="speaking-summary" class="hidden rounded-xl p-3 text-sm font-bold"></div>
+    </div>
+  </div>
+
+  <script>
+    function escQuiz(s) {
+      return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    const activeQuizParts = [
+      {
+        type: 'speaking_test',
+        title: 'Part I: Speaking Test',
+        questions: [
+          {
+            prompt: 'What is your name?',
+            acceptedAnswers: ['My name is (name)', '(name) is my name', 'I am (name)'],
+            expectedSlot: ''
+          },
+          {
+            prompt: 'Where are you from?',
+            acceptedAnswers: ['I am from (place)', 'I come from (place)'],
+            expectedSlot: ''
+          }
+        ]
+      }
+    ];
+
+    let activeSpeechRecognizer = null;
+    let activeSpeakingBtn = null;
+
+    function normalizeSpeakingPhrase(str) {
+      return String(str || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9'\s]/g, ' ')
+        .replace(/\bi'm\b/g, 'i am')
+        .replace(/\bwhat's\b/g, 'what is')
+        .replace(/\bthat's\b/g, 'that is')
+        .replace(/\bname's\b/g, 'name is')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function levenshteinDistance(a, b) {
+      const s = String(a || '');
+      const t = String(b || '');
+      const m = s.length;
+      const n = t.length;
+      if (!m) return n;
+      if (!n) return m;
+      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = s[i - 1] === t[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(
+            dp[i - 1][j] + 1,
+            dp[i][j - 1] + 1,
+            dp[i - 1][j - 1] + cost
+          );
+        }
+      }
+      return dp[m][n];
+    }
+
+    function computeStringSimilarity(a, b) {
+      const na = normalizeSpeakingPhrase(a);
+      const nb = normalizeSpeakingPhrase(b);
+      if (!na && !nb) return 100;
+      if (!na || !nb) return 0;
+      if (na === nb) return 100;
+      const maxLen = Math.max(na.length, nb.length);
+      const dist = levenshteinDistance(na, nb);
+      return Math.max(0, Math.round(((maxLen - dist) / maxLen) * 100));
+    }
+
+    // Converts a pattern like "My name is (name)" or "I am [name]" into a regex that captures the slot value
+    function compileSpeakingPattern(rawPattern) {
+      const normalized = normalizeSpeakingPhrase(rawPattern);
+      // Replace placeholders like (name), [name], {name}, ... with a capture group
+      const tokenSentinel = '___SLOT_CAPTURE___';
+      const withSentinel = normalized.replace(/\([^)]+\)|\[[^\]]+\]|\{[^}]+\}|\.\.\./g, tokenSentinel);
+      const escaped = withSentinel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regexStr = '^' + escaped.split(tokenSentinel).join('(.+?)') + '$';
+      const literalSkeleton = withSentinel.split(tokenSentinel).join(' ').replace(/\s+/g, ' ').trim();
+      return {
+        raw: String(rawPattern || '').trim(),
+        normalized,
+        literalSkeleton,
+        hasSlot: withSentinel.includes(tokenSentinel),
+        regex: new RegExp(regexStr, 'i')
+      };
+    }
+
+    function evaluateSpeakingAnswer(spokenText, possibleAnswers = [], requiredSlot = '') {
+      const cleanedSpoken = normalizeSpeakingPhrase(spokenText);
+      const patterns = (Array.isArray(possibleAnswers) ? possibleAnswers : [])
+        .map(p => String(p || '').trim())
+        .filter(Boolean);
+
+      if (!cleanedSpoken) {
+        return {
+          score: 0,
+          matchedPattern: '',
+          capturedSlot: '',
+          status: 'empty',
+          feedback: 'No speech detected. Speak into your microphone or type a test answer.'
+        };
+      }
+
+      if (!patterns.length) {
+        return {
+          score: 100,
+          matchedPattern: '',
+          capturedSlot: '',
+          status: 'pass',
+          feedback: `Recorded: "${spokenText.trim()}" (100% accuracy)`
+        };
+      }
+
+      let bestResult = {
+        score: 0,
+        matchedPattern: patterns[0],
+        capturedSlot: '',
+        status: 'low',
+        feedback: ''
+      };
+
+      const expectedSlotNorm = normalizeSpeakingPhrase(requiredSlot);
+
+      patterns.forEach(patStr => {
+        const compiled = compileSpeakingPattern(patStr);
+        const match = compiled.regex.exec(cleanedSpoken);
+
+        if (match) {
+          const captured = String(match[1] || '').trim();
+          let score = 100;
+          let slotOk = true;
+
+          if (compiled.hasSlot) {
+            if (!captured) {
+              score = 55;
+              slotOk = false;
+            } else if (expectedSlotNorm) {
+              const slotSim = computeStringSimilarity(captured, expectedSlotNorm);
+              score = Math.max(40, Math.min(100, Math.round(60 + (slotSim * 0.4))));
+              slotOk = slotSim >= 60;
+            } else {
+              score = 100;
+            }
+          }
+
+          if (score > bestResult.score) {
+            bestResult = {
+              score,
+              matchedPattern: patStr,
+              capturedSlot: captured,
+              status: score >= 75 && slotOk ? 'pass' : 'partial',
+              feedback: compiled.hasSlot && captured
+                ? `Score: ${score}% — Matched "${patStr}" (value: "${captured}")`
+                : `Score: ${score}% — Matched "${patStr}"`
+            };
+          }
+        } else {
+          // Partial similarity against literal phrase skeleton or full pattern
+          const simFull = computeStringSimilarity(cleanedSpoken, compiled.normalized);
+          const simSkeleton = compiled.literalSkeleton
+            ? computeStringSimilarity(cleanedSpoken, compiled.literalSkeleton)
+            : simFull;
+          const partialScore = Math.min(74, Math.max(simFull, simSkeleton));
+
+          if (partialScore > bestResult.score) {
+            bestResult = {
+              score: partialScore,
+              matchedPattern: patStr,
+              capturedSlot: '',
+              status: partialScore >= 50 ? 'partial' : 'low',
+              feedback: `Score: ${partialScore}% — Heard "${spokenText.trim()}". Expected something like "${patterns[0]}".`
+            };
+          }
+        }
+      });
+
+      return bestResult;
+    }
+
+    function stopActiveSpeakingMic() {
+      if (activeSpeechRecognizer) {
+        try { activeSpeechRecognizer.stop(); } catch (_) {}
+        activeSpeechRecognizer = null;
+      }
+      if (activeSpeakingBtn) {
+        activeSpeakingBtn.classList.remove('btn-error', 'animate-pulse');
+        activeSpeakingBtn.innerHTML = '<i class="fa-solid fa-microphone mr-1"></i>Speak Answer';
+        activeSpeakingBtn = null;
+      }
+    }
+
+    function startSpeakingTestMic(pIdx, qIdx, btnEl) {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const inputEl = document.getElementById(`vq-speak-input-${pIdx}-${qIdx}`);
+      const noteEl = document.getElementById(`vq-speak-feedback-${pIdx}-${qIdx}`);
+
+      if (!SpeechRec) {
+        if (noteEl) {
+          noteEl.textContent = 'Microphone speech recognition is not supported in this browser. Type your spoken answer below to test scoring.';
+          noteEl.className = 'feedback-note text-xs font-bold mt-2 text-amber-600';
+        }
+        return;
+      }
+
+      if (activeSpeakingBtn === btnEl) {
+        stopActiveSpeakingMic();
+        return;
+      }
+
+      stopActiveSpeakingMic();
+
+      const rec = new SpeechRec();
+      rec.lang = 'en-US';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+
+      activeSpeechRecognizer = rec;
+      activeSpeakingBtn = btnEl;
+      if (btnEl) {
+        btnEl.classList.add('btn-error', 'animate-pulse');
+        btnEl.innerHTML = '<i class="fa-solid fa-stop mr-1"></i>Listening...';
+      }
+
+      rec.onresult = (event) => {
+        const transcript = event?.results?.[0]?.[0]?.transcript || '';
+        if (inputEl) inputEl.value = transcript;
+        evaluateSpeakingQuestionUI(pIdx, qIdx, transcript);
+      };
+
+      rec.onerror = (ev) => {
+        if (noteEl) {
+          const errMsg = ev?.error === 'not-allowed'
+            ? 'Microphone permission was blocked. Allow mic access in your browser or type an answer below.'
+            : `Speech recognition error (${ev?.error || 'unknown'}). Try speaking again or type an answer.`;
+          noteEl.textContent = errMsg;
+          noteEl.className = 'feedback-note text-xs font-bold mt-2 text-rose-600';
+        }
+      };
+
+      rec.onend = () => {
+        stopActiveSpeakingMic();
+      };
+
+      try {
+        rec.start();
+      } catch (err) {
+        stopActiveSpeakingMic();
+        if (noteEl) {
+          noteEl.textContent = 'Could not start microphone. Check browser permissions or type an answer below.';
+          noteEl.className = 'feedback-note text-xs font-bold mt-2 text-rose-600';
+        }
+      }
+    }
+
+    function evaluateSpeakingQuestionUI(pIdx, qIdx, overrideText = null) {
+      const part = activeQuizParts[pIdx];
+      const q = part?.questions?.[qIdx];
+      const block = document.querySelector(`[data-part-block="${pIdx}"][data-validate-block="speaking_test"][data-q="${qIdx}"]`);
+      const inputEl = document.getElementById(`vq-speak-input-${pIdx}-${qIdx}`);
+      const noteEl = block?.querySelector('.feedback-note');
+      if (!q || !block || !noteEl) return { score: 0, passed: false };
+
+      const rawAnswer = overrideText !== null ? String(overrideText) : String(inputEl?.value || '');
+      const result = evaluateSpeakingAnswer(rawAnswer, q.acceptedAnswers || q.options || [], q.expectedSlot || '');
+
+      block.classList.remove('is-correct', 'is-wrong');
+      if (result.status === 'pass') {
+        block.classList.add('is-correct');
+        noteEl.className = 'feedback-note text-xs font-bold mt-2 text-emerald-700';
+      } else if (result.status === 'partial') {
+        block.classList.add('is-wrong');
+        noteEl.className = 'feedback-note text-xs font-bold mt-2 text-amber-700';
+      } else {
+        block.classList.add('is-wrong');
+        noteEl.className = 'feedback-note text-xs font-bold mt-2 text-rose-600';
+      }
+      noteEl.textContent = result.feedback;
+
+      return {
+        score: result.score,
+        passed: result.score >= 75
+      };
+    }
+
+    function renderSpeakingDemo() {
+      const pIdx = 0;
+      const part = activeQuizParts[pIdx];
+      document.getElementById('speaking-demo-host').innerHTML = (part.questions || []).map((q, qIdx) => {
+        const patterns = q.acceptedAnswers || [];
+        return `
+          <div class="rounded-2xl border border-indigo-200/80 bg-white p-4 space-y-3" data-part-block="${pIdx}" data-validate-block="speaking_test" data-p="${pIdx}" data-q="${qIdx}">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p class="font-bold text-sm sm:text-base text-slate-800">${qIdx + 1}. ${escQuiz(q.prompt)}</p>
+                <p class="text-[11px] text-slate-500 mt-1">Accepted patterns: <span class="font-semibold text-indigo-700">${escQuiz(patterns.join(' • '))}</span></p>
+              </div>
+              <button type="button" class="btn btn-xs bg-indigo-600 hover:bg-indigo-700 text-white border-0" onclick="startSpeakingTestMic(${pIdx}, ${qIdx}, this)">
+                <i class="fa-solid fa-microphone mr-1"></i>Speak Answer
+              </button>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="vq-speak-input-${pIdx}-${qIdx}" type="text" class="input input-bordered input-sm flex-1 bg-slate-50" placeholder="Spoken transcript appears here (or type e.g. My name is Earl)...">
+              <button type="button" class="btn btn-sm btn-outline border-indigo-600 text-indigo-700" onclick="evaluateSpeakingQuestionUI(${pIdx}, ${qIdx})">Score Speech</button>
+            </div>
+            <div id="vq-speak-feedback-${pIdx}-${qIdx}" class="feedback-note text-xs font-bold mt-1"></div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function checkAllSpeaking() {
+      const qs = activeQuizParts[0].questions;
+      let totalScore = 0;
+      let passed = 0;
+      qs.forEach((_, qIdx) => {
+        const res = evaluateSpeakingQuestionUI(0, qIdx);
+        totalScore += res.score;
+        if (res.passed) passed++;
+      });
+      const avg = Math.round(totalScore / qs.length);
+      const sumEl = document.getElementById('speaking-summary');
+      sumEl.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-800', 'bg-amber-50', 'text-amber-800');
+      sumEl.classList.add(avg >= 75 ? 'bg-emerald-50' : 'bg-amber-50', avg >= 75 ? 'text-emerald-800' : 'text-amber-800');
+      sumEl.textContent = `Average Score: ${avg}% (${passed}/${qs.length} passed)`;
+    }
+
+    function resetAllSpeaking() {
+      stopActiveSpeakingMic();
+      document.getElementById('speaking-summary').classList.add('hidden');
+      renderSpeakingDemo();
+    }
+
+    renderSpeakingDemo();
+  </script>
+</body>
+</html>

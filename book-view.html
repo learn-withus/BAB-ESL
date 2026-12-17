@@ -3002,6 +3002,649 @@
       speakNextPhrase();
     }
 
+
+    let activeSpeechRecognizer = null;
+    let activeSpeakingBtn = null;
+    let activeMediaRecorder = null;
+    let activeMediaStream = null;
+    let activeAudioChunks = [];
+    let activeSpeakingTarget = null;
+    let activeSpeakingSessionId = 0;
+    let activeRecordingTimer = null;
+    let activeRecordingSeconds = 0;
+    const speakingRecordedAudio = {};
+    let whisperAsrPipelinePromise = null;
+
+    function cleanWhisperTranscriptText(rawText) {
+      const cleaned = String(rawText || '')
+        .replace(/\[[^\]]*\]|\([^)]*\)|\*[^*]*\*/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (/^(unintelligible|inaudible|silence|music|applause|laughter|noise|cough|sigh)$/i.test(cleaned)) {
+        return '';
+      }
+      return cleaned;
+    }
+
+    async function loadBrowserWhisperTranscriber() {
+      if (whisperAsrPipelinePromise) return whisperAsrPipelinePromise;
+      whisperAsrPipelinePromise = (async () => {
+        const mod = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3');
+        if (mod.env) {
+          mod.env.allowLocalModels = false;
+        }
+        return await mod.pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny.en');
+      })().catch((err) => {
+        whisperAsrPipelinePromise = null;
+        throw err;
+      });
+      return whisperAsrPipelinePromise;
+    }
+
+    async function decodeAudioBlobTo16kMono(blob) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) throw new Error('NO_AUDIO_CONTEXT');
+      const arrayBuffer = await blob.arrayBuffer();
+      const ctx = new AudioCtx();
+      try {
+        const decoded = await ctx.decodeAudioData(arrayBuffer);
+        const targetRate = 16000;
+        const length = Math.max(1, Math.round(decoded.duration * targetRate));
+        const offline = new OfflineAudioContext(1, length, targetRate);
+        const src = offline.createBufferSource();
+        src.buffer = decoded;
+        src.connect(offline.destination);
+        src.start(0);
+        const rendered = await offline.startRendering();
+        const channel = rendered.getChannelData(0);
+        const samples = new Float32Array(channel.length);
+        let peak = 0;
+        for (let i = 0; i < channel.length; i++) {
+          const v = channel[i];
+          const abs = Math.abs(v);
+          if (abs > peak) peak = abs;
+          samples[i] = v;
+        }
+        if (peak > 0.0001 && peak < 0.85) {
+          const gain = Math.min(8, 0.85 / peak);
+          for (let i = 0; i < samples.length; i++) {
+            samples[i] = Math.max(-1, Math.min(1, samples[i] * gain));
+          }
+        }
+        return samples;
+      } finally {
+        try { await ctx.close(); } catch (_) {}
+      }
+    }
+
+    async function transcribeRecordedAudioInBrowser(pIdx, qIdx, blob) {
+      const inputEl = document.getElementById(`vq-speak-input-${pIdx}-${qIdx}`);
+      const noteEl = document.getElementById(`vq-speak-feedback-${pIdx}-${qIdx}`);
+      if (!blob) return;
+
+      if (noteEl) {
+        noteEl.textContent = 'Transcribing recorded audio locally in browser...';
+        noteEl.className = 'feedback-note text-xs font-bold mt-1 text-violet-700';
+      }
+
+      try {
+        const transcriber = await loadBrowserWhisperTranscriber();
+        const audioData = await decodeAudioBlobTo16kMono(blob);
+        const output = await transcriber(audioData);
+        const transcript = cleanWhisperTranscriptText(output?.text || '');
+        if (transcript) {
+          if (inputEl && !String(inputEl.value || '').trim()) {
+            inputEl.value = transcript;
+          }
+          if (noteEl) {
+            noteEl.textContent = `Transcribed: "${transcript}". Click Submit Results to grade.`;
+            noteEl.className = 'feedback-note text-xs font-bold mt-1 text-violet-700';
+          }
+        } else if (noteEl) {
+          noteEl.textContent = 'Could not read clear words from audio. Type what you spoke or click a Quick fill chip above, then click Submit Results.';
+          noteEl.className = 'feedback-note text-xs font-bold mt-1 text-amber-700';
+        }
+      } catch (_) {
+        if (noteEl) {
+          noteEl.textContent = 'Audio recorded. Type what you spoke or click a Quick fill chip above, then click Submit Results.';
+          noteEl.className = 'feedback-note text-xs font-bold mt-1 text-amber-700';
+        }
+      }
+    }
+
+    function applyPossibleAnswerChip(pIdx, qIdx, patternText) {
+      const inputEl = document.getElementById(`vq-speak-input-${pIdx}-${qIdx}`);
+      if (!inputEl) return;
+      const cleaned = String(patternText || '').replace(/\([^)]+\)|\[[^\]]+\]|\{[^}]+\}|\.\.\./g, '').trim();
+      inputEl.value = cleaned ? `${cleaned} ` : String(patternText || '');
+      inputEl.focus();
+    }
+
+    function formatRecordingDuration(sec) {
+      const total = Math.max(0, Math.round(Number(sec) || 0));
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    function normalizeSpeakingPhrase(str) {
+      return cleanWhisperTranscriptText(str)
+        .toLowerCase()
+        .replace(/[^a-z0-9'\s]/g, ' ')
+        .replace(/\bi'm\b/g, 'i am')
+        .replace(/\bwhat's\b/g, 'what is')
+        .replace(/\bthat's\b/g, 'that is')
+        .replace(/\bname's\b/g, 'name is')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function levenshteinDistance(a, b) {
+      const s = String(a || '');
+      const t = String(b || '');
+      const m = s.length, n = t.length;
+      if (!m) return n;
+      if (!n) return m;
+      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = s[i - 1] === t[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return dp[m][n];
+    }
+
+    function computeStringSimilarity(a, b) {
+      const na = normalizeSpeakingPhrase(a);
+      const nb = normalizeSpeakingPhrase(b);
+      if (!na && !nb) return 100;
+      if (!na || !nb) return 0;
+      if (na === nb) return 100;
+      const maxLen = Math.max(na.length, nb.length);
+      return Math.max(0, Math.round(((maxLen - levenshteinDistance(na, nb)) / maxLen) * 100));
+    }
+
+    function computeTokenOverlapScore(spokenNorm, patternNorm) {
+      const spokenTokens = spokenNorm.split(' ').filter(Boolean);
+      const patternTokens = patternNorm.split(' ').filter(Boolean);
+      if (!spokenTokens.length || !patternTokens.length) return 0;
+      let matched = 0;
+      patternTokens.forEach(pt => {
+        if (spokenTokens.some(st => st === pt || computeStringSimilarity(st, pt) >= 80)) {
+          matched++;
+        }
+      });
+      return Math.round((matched / patternTokens.length) * 100);
+    }
+
+    function compileSpeakingPattern(rawPattern) {
+      const normalized = normalizeSpeakingPhrase(rawPattern);
+      const tokenSentinel = '___SLOT_CAPTURE___';
+      const withSentinel = normalized.replace(/\([^)]+\)|\[[^\]]+\]|\{[^}]+\}|\.\.\./g, tokenSentinel);
+      const escaped = withSentinel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regexStr = '^' + escaped.split(tokenSentinel).join('(.+?)') + '$';
+      const literalSkeleton = withSentinel.split(tokenSentinel).join(' ').replace(/\s+/g, ' ').trim();
+      return {
+        raw: String(rawPattern || '').trim(),
+        normalized,
+        literalSkeleton,
+        hasSlot: withSentinel.includes(tokenSentinel),
+        regex: new RegExp(regexStr, 'i')
+      };
+    }
+
+    function getSpeakingRowsForQuestion(q) {
+      if (Array.isArray(q?.answerRows) && q.answerRows.length) {
+        return q.answerRows
+          .map(r => ({
+            pattern: String(r?.pattern || '').trim(),
+            points: Number.isFinite(Number(r?.points)) ? Math.max(0, Math.min(100, Number(r.points))) : 100
+          }))
+          .filter(r => r.pattern);
+      }
+      if (Array.isArray(q?.acceptedAnswers) && q.acceptedAnswers.length) {
+        return q.acceptedAnswers
+          .map(p => ({ pattern: String(p || '').trim(), points: 100 }))
+          .filter(r => r.pattern);
+      }
+      return [];
+    }
+
+    function evaluateSpeakingAnswer(spokenText, answerRows = [], requiredSlot = '', options = {}) {
+      const cleanedSpoken = normalizeSpeakingPhrase(spokenText);
+      const rows = (Array.isArray(answerRows) ? answerRows : [])
+        .map(r => typeof r === 'string'
+          ? { pattern: r.trim(), points: 100 }
+          : { pattern: String(r?.pattern || '').trim(), points: Number.isFinite(Number(r?.points)) ? Number(r.points) : 100 })
+        .filter(r => r.pattern);
+
+      if (!cleanedSpoken) {
+        if (options.hasRecordedAudio) {
+          const durLabel = options.durationSec ? ` (${formatRecordingDuration(options.durationSec)})` : '';
+          return {
+            score: 0,
+            matchedPattern: '',
+            capturedSlot: '',
+            status: 'needs_transcript',
+            feedback: `Audio recorded${durLabel}, but no clear speech text was recognized. Type what you spoke or click a Quick fill chip above, then click Submit Results.`
+          };
+        }
+        return {
+          score: 0,
+          matchedPattern: '',
+          capturedSlot: '',
+          status: 'empty',
+          feedback: 'No recording or answer submitted. Click Speak Answer to record or enter an answer, then click Submit Results.'
+        };
+      }
+
+      if (!rows.length) {
+        return {
+          score: 100,
+          matchedPattern: '',
+          capturedSlot: '',
+          status: 'pass',
+          feedback: `Recorded: "${spokenText.trim()}" (100%)`
+        };
+      }
+
+      let bestResult = {
+        score: 0,
+        matchedPattern: rows[0].pattern,
+        capturedSlot: '',
+        status: 'low',
+        feedback: ''
+      };
+
+      const expectedSlotNorm = normalizeSpeakingPhrase(requiredSlot);
+
+      rows.forEach(row => {
+        const compiled = compileSpeakingPattern(row.pattern);
+        const match = compiled.regex.exec(cleanedSpoken);
+
+        if (match) {
+          const captured = String(match[1] || '').trim();
+          let score = row.points;
+          let slotOk = true;
+
+          if (compiled.hasSlot && expectedSlotNorm) {
+            const slotSim = computeStringSimilarity(captured, expectedSlotNorm);
+            score = Math.max(0, Math.min(row.points, Math.round(row.points * (0.6 + slotSim * 0.004))));
+            slotOk = slotSim >= 60;
+          }
+
+          if (score >= bestResult.score) {
+            bestResult = {
+              score,
+              matchedPattern: row.pattern,
+              capturedSlot: captured,
+              status: score >= 60 && slotOk ? 'pass' : 'partial',
+              feedback: compiled.hasSlot && captured
+                ? `Score: ${score}% — Matched "${row.pattern}" (answer: "${captured}")`
+                : `Score: ${score}% — Matched "${row.pattern}"`
+            };
+          }
+        } else {
+          const simFull = computeStringSimilarity(cleanedSpoken, compiled.normalized);
+          const skeletonNorm = compiled.literalSkeleton || compiled.normalized;
+          const simSkeleton = computeStringSimilarity(cleanedSpoken, skeletonNorm);
+          const tokenScore = computeTokenOverlapScore(cleanedSpoken, skeletonNorm);
+          const containsSkeleton = skeletonNorm && cleanedSpoken.includes(skeletonNorm);
+
+          let flexScore = Math.max(simFull, simSkeleton, tokenScore);
+          if (containsSkeleton && compiled.hasSlot) {
+            flexScore = Math.max(flexScore, 85);
+          } else if (containsSkeleton) {
+            flexScore = Math.max(flexScore, 90);
+          }
+
+          const weightedScore = Math.min(100, Math.round((row.points * flexScore) / 100));
+
+          if (weightedScore > bestResult.score) {
+            bestResult = {
+              score: weightedScore,
+              matchedPattern: row.pattern,
+              capturedSlot: '',
+              status: weightedScore >= 60 ? 'pass' : (weightedScore >= 40 ? 'partial' : 'low'),
+              feedback: `Score: ${weightedScore}% — Spoken/Entered: "${cleanedSpoken}" (Closest match: "${row.pattern}")`
+            };
+          }
+        }
+      });
+
+      return bestResult;
+    }
+
+    function clearRecordingTimer() {
+      if (activeRecordingTimer) {
+        clearInterval(activeRecordingTimer);
+        activeRecordingTimer = null;
+      }
+    }
+
+    function resetSpeakingButtonUI(btnEl) {
+      const targetBtn = btnEl || activeSpeakingBtn;
+      if (targetBtn) {
+        targetBtn.classList.remove('btn-error', 'animate-pulse');
+        targetBtn.innerHTML = '<i class="fa-solid fa-microphone mr-1"></i>Speak Answer';
+      }
+      if (!btnEl || targetBtn === activeSpeakingBtn) {
+        activeSpeakingBtn = null;
+      }
+    }
+
+    function stopActiveSpeakingMic() {
+      activeSpeakingSessionId++;
+      clearRecordingTimer();
+      const btnToReset = activeSpeakingBtn;
+      activeSpeakingBtn = null;
+      activeSpeakingTarget = null;
+
+      if (activeSpeechRecognizer) {
+        try {
+          activeSpeechRecognizer.onresult = null;
+          activeSpeechRecognizer.onerror = null;
+          activeSpeechRecognizer.onend = null;
+          activeSpeechRecognizer.stop();
+        } catch (_) {}
+        activeSpeechRecognizer = null;
+      }
+
+      if (activeMediaRecorder && activeMediaRecorder.state !== 'inactive') {
+        try { activeMediaRecorder.requestData(); } catch (_) {}
+        try { activeMediaRecorder.stop(); } catch (_) {}
+      }
+
+      resetSpeakingButtonUI(btnToReset);
+    }
+
+    async function requestUniversalAudioStream() {
+      const attempts = [
+        { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } },
+        { audio: true }
+      ];
+
+      for (const constraints of attempts) {
+        if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+          try {
+            return await navigator.mediaDevices.getUserMedia(constraints);
+          } catch (err) {
+            if (err && (err.name === 'OverconstrainedError' || err.name === 'NotSupportedError' || err.name === 'TypeError')) {
+              continue;
+            }
+            throw err;
+          }
+        }
+      }
+
+      const legacyGetUserMedia = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia;
+      if (typeof legacyGetUserMedia === 'function') {
+        return new Promise((resolve, reject) => {
+          legacyGetUserMedia.call(navigator, { audio: true }, resolve, reject);
+        });
+      }
+
+      throw new Error('NO_MEDIA_DEVICES');
+    }
+
+    function startAudioCaptureForSpeaking(pIdx, qIdx, sessionId, btnEl) {
+      const audioWrap = document.getElementById(`vq-speak-audio-${pIdx}-${qIdx}`);
+      const noteEl = document.getElementById(`vq-speak-feedback-${pIdx}-${qIdx}`);
+      const inputEl = document.getElementById(`vq-speak-input-${pIdx}-${qIdx}`);
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const recKey = `${pIdx}-${qIdx}`;
+
+      requestUniversalAudioStream()
+        .then((stream) => {
+          if (sessionId !== activeSpeakingSessionId) {
+            try { stream.getTracks().forEach(t => t.stop()); } catch (_) {}
+            return;
+          }
+
+          activeMediaStream = stream;
+          activeAudioChunks = [];
+          activeRecordingSeconds = 0;
+
+          clearRecordingTimer();
+          activeRecordingTimer = setInterval(() => {
+            if (sessionId !== activeSpeakingSessionId) {
+              clearRecordingTimer();
+              return;
+            }
+            activeRecordingSeconds++;
+            if (btnEl) {
+              btnEl.innerHTML = `<i class="fa-solid fa-stop mr-1"></i>Recording ${formatRecordingDuration(activeRecordingSeconds)} (Click to Stop)`;
+            }
+          }, 1000);
+
+          if (typeof MediaRecorder === 'undefined') {
+            speakingRecordedAudio[recKey] = { hasAudio: true, durationSec: 1 };
+            if (noteEl) {
+              noteEl.textContent = 'Microphone is active. Speak your answer, enter what you said in the box above, and click Submit Results.';
+              noteEl.className = 'feedback-note text-xs font-bold mt-1 text-violet-700';
+            }
+            return;
+          }
+
+          let recorder = null;
+          const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/aac'];
+          for (const mime of mimeCandidates) {
+            if (typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(mime)) {
+              try {
+                recorder = new MediaRecorder(stream, { mimeType: mime });
+                break;
+              } catch (_) {}
+            }
+          }
+          if (!recorder) {
+            recorder = new MediaRecorder(stream);
+          }
+          activeMediaRecorder = recorder;
+          const startedAt = Date.now();
+
+          recorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) {
+              activeAudioChunks.push(e.data);
+            }
+          };
+
+          recorder.onstop = () => {
+            const chunksSnapshot = activeAudioChunks.slice();
+            const elapsedSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+            activeAudioChunks = [];
+            if (activeMediaStream) {
+              try { activeMediaStream.getTracks().forEach(t => t.stop()); } catch (_) {}
+              activeMediaStream = null;
+            }
+            const usedMime = (recorder && recorder.mimeType) || 'audio/webm';
+            activeMediaRecorder = null;
+
+            if (chunksSnapshot.length > 0) {
+              const blob = new Blob(chunksSnapshot, { type: usedMime });
+              const url = URL.createObjectURL(blob);
+              speakingRecordedAudio[recKey] = {
+                hasAudio: true,
+                blob,
+                url,
+                durationSec: elapsedSec
+              };
+              if (audioWrap) {
+                audioWrap.innerHTML = `
+                  <div class="mt-2 rounded-xl border border-violet-200/70 bg-violet-50/50 p-2.5 space-y-1.5">
+                    <div class="flex items-center justify-between text-[11px] font-bold text-violet-800">
+                      <span><i class="fa-solid fa-waveform-lines mr-1"></i>Recorded Audio Chunk (${formatRecordingDuration(elapsedSec)})</span>
+                      <span class="text-slate-500">Ready to grade on Submit</span>
+                    </div>
+                    <audio controls preload="metadata" src="${url}" class="w-full h-9"></audio>
+                  </div>
+                `;
+                audioWrap.classList.remove('hidden');
+              }
+
+              if (!inputEl || !cleanWhisperTranscriptText(inputEl.value)) {
+                if (inputEl) inputEl.value = '';
+                transcribeRecordedAudioInBrowser(pIdx, qIdx, blob);
+              }
+            }
+          };
+
+          recorder.start(250);
+
+          if (noteEl) {
+            noteEl.textContent = SpeechRec
+              ? 'Recording audio chunks & listening... Speak now, then click Submit Results.'
+              : 'Recording audio chunks... Speak now; when you stop, browser Whisper will transcribe your audio automatically.';
+            noteEl.className = 'feedback-note text-xs font-bold mt-1 text-violet-700';
+          }
+        })
+        .catch((err) => {
+          const isInsecure = window.isSecureContext === false && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1';
+          if (noteEl) {
+            if (isInsecure) {
+              noteEl.textContent = 'Browser blocks mic on non-HTTPS pages. Use HTTPS or localhost, or enter your answer below and click Submit Results.';
+            } else if (err && err.name === 'NotFoundError') {
+              noteEl.textContent = 'No microphone detected on this device. Enter your answer below and click Submit Results.';
+            } else {
+              noteEl.textContent = 'Microphone access was blocked or unavailable. Allow mic permission in browser/Shields or enter your answer below and click Submit Results.';
+            }
+            noteEl.className = 'feedback-note text-xs font-bold mt-1 text-rose-600';
+          }
+        });
+    }
+
+    function startSpeakingTestMic(pIdx, qIdx, btnEl) {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const inputEl = document.getElementById(`vq-speak-input-${pIdx}-${qIdx}`);
+      const noteEl = document.getElementById(`vq-speak-feedback-${pIdx}-${qIdx}`);
+
+      if (activeSpeakingBtn === btnEl) {
+        stopActiveSpeakingMic();
+        if (noteEl) {
+          noteEl.textContent = 'Recording stopped. Processing transcript, then click Submit Results to grade.';
+          noteEl.className = 'feedback-note text-xs font-bold mt-1 text-slate-600';
+        }
+        return;
+      }
+
+      stopActiveSpeakingMic();
+      const sessionId = activeSpeakingSessionId;
+      activeSpeakingBtn = btnEl;
+      activeSpeakingTarget = { pIdx, qIdx };
+
+      if (btnEl) {
+        btnEl.classList.add('btn-error', 'animate-pulse');
+        btnEl.innerHTML = '<i class="fa-solid fa-stop mr-1"></i>Recording 0:00 (Click to Stop)';
+      }
+
+      startAudioCaptureForSpeaking(pIdx, qIdx, sessionId, btnEl);
+
+      if (!SpeechRec) return;
+
+      try {
+        const rec = new SpeechRec();
+        rec.lang = 'en-US';
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        activeSpeechRecognizer = rec;
+
+        rec.onresult = (event) => {
+          if (sessionId !== activeSpeakingSessionId) return;
+          let finalText = '';
+          let interimText = '';
+          for (let i = 0; i < event.results.length; i++) {
+            const res = event.results[i];
+            const piece = res[0]?.transcript || '';
+            if (res.isFinal) {
+              finalText += piece + ' ';
+            } else {
+              interimText += piece + ' ';
+            }
+          }
+          const combined = cleanWhisperTranscriptText((finalText + interimText).trim());
+          if (combined && inputEl) {
+            inputEl.value = combined;
+          }
+        };
+
+        rec.onerror = () => {
+          activeSpeechRecognizer = null;
+        };
+
+        rec.onend = () => {
+          activeSpeechRecognizer = null;
+        };
+
+        rec.start();
+      } catch (_) {
+        activeSpeechRecognizer = null;
+      }
+    }
+
+    function evaluateSpeakingQuestionUI(pIdx, qIdx, overrideText = null) {
+      const part = activeQuizParts[pIdx];
+      const q = part?.questions?.[qIdx];
+      const block = document.querySelector(`[data-part-block="${pIdx}"][data-validate-block="speaking_test"][data-q="${qIdx}"]`);
+      const inputEl = document.getElementById(`vq-speak-input-${pIdx}-${qIdx}`);
+      const possibleGuideEl = document.getElementById(`vq-speak-possible-${pIdx}-${qIdx}`);
+      const noteEl = block?.querySelector('.feedback-note');
+      if (!q || !block || !noteEl) return { score: 0, passed: false };
+
+      if (possibleGuideEl) {
+        possibleGuideEl.classList.remove('hidden');
+      }
+
+      const recKey = `${pIdx}-${qIdx}`;
+      const recInfo = speakingRecordedAudio[recKey] || null;
+      const rawAnswer = overrideText !== null ? String(overrideText) : String(inputEl?.value || '');
+      const result = evaluateSpeakingAnswer(rawAnswer, getSpeakingRowsForQuestion(q), q.expectedSlot || '', {
+        hasRecordedAudio: Boolean(recInfo && recInfo.hasAudio),
+        durationSec: recInfo?.durationSec || 0
+      });
+
+      block.classList.remove('is-correct', 'is-wrong');
+      if (result.status === 'pass') {
+        block.classList.add('is-correct');
+        noteEl.className = 'feedback-note text-xs font-bold mt-1 text-emerald-700';
+      } else if (result.status === 'partial' || result.status === 'needs_transcript') {
+        block.classList.add('is-wrong');
+        noteEl.className = 'feedback-note text-xs font-bold mt-1 text-amber-700';
+      } else {
+        block.classList.add('is-wrong');
+        noteEl.className = 'feedback-note text-xs font-bold mt-1 text-rose-600';
+      }
+      noteEl.textContent = result.feedback;
+
+      return { score: result.score, passed: result.score >= 60 };
+    }
+
+    function renderSpeakingTestPartHtml(part, pIdx) {
+      return (part.questions || []).map((q, qIdx) => {
+        const rows = getSpeakingRowsForQuestion(q);
+        return `
+          <div class="mb-6 rounded-2xl border border-violet-200/80 bg-white p-4 space-y-3" data-part-block="${pIdx}" data-validate-block="speaking_test" data-p="${pIdx}" data-q="${qIdx}">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p class="font-bold text-sm sm:text-base text-slate-800 leading-relaxed">${qIdx + 1}. ${escQuiz(q.prompt || 'Speak your answer:')}</p>
+                ${rows.length ? `<p id="vq-speak-possible-${pIdx}-${qIdx}" class="hidden text-[11px] text-slate-500 mt-1">Guide — Possible answers: <span class="font-semibold text-violet-700">${escQuiz(rows.map(r => r.pattern).join(' • '))}</span></p>` : ''}
+              </div>
+              <button type="button" class="btn btn-xs bg-violet-600 hover:bg-violet-700 text-white border-0" onclick="startSpeakingTestMic(${pIdx}, ${qIdx}, this)">
+                <i class="fa-solid fa-microphone mr-1"></i>Speak Answer
+              </button>
+            </div>
+            <div id="vq-speak-audio-${pIdx}-${qIdx}" class="hidden"></div>
+            <div>
+              <input id="vq-speak-input-${pIdx}-${qIdx}" type="text" class="input input-bordered input-sm w-full bg-slate-50" placeholder="Spoken transcript appears here (or type what you spoke, then click Submit Results)...">
+            </div>
+            <div id="vq-speak-feedback-${pIdx}-${qIdx}" class="feedback-note text-xs font-bold mt-1"></div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function prepareQuizPartsWithRandomChoices(parts) {
       return (Array.isArray(parts) ? parts : []).map(part => {
         if (!part || !part.type) return part;
@@ -3034,6 +3677,13 @@
               ...it,
               scrambled: shuffleScrambleTiles(it.scrambled, it.answer)
             }))
+          };
+        }
+
+        if (part.type === 'speaking_test') {
+          return {
+            ...part,
+            questions: Array.isArray(part.questions) ? part.questions : []
           };
         }
 
@@ -3266,8 +3916,11 @@
           `).join('');
         }
 
-        if (part.type === 'matching') {
-          const rightChoices = getMatchingChoicesForPart(part);
+                if (part.type === 'speaking_test') {
+          content = renderSpeakingTestPartHtml(part, pIdx);
+        }
+
+        if (part.type === 'matching') {   const rightChoices = getMatchingChoicesForPart(part);
 
           content = (part.pairs || []).map((pr, rIdx) => {
             const pairKey = `${pIdx}-${rIdx}`;
@@ -3665,6 +4318,9 @@
       let totalCount = 0;
       const part = activeQuizParts[pIdx];
       if (!part) return;
+      if (activeSpeakingBtn || activeSpeechRecognizer || activeMediaRecorder) {
+        stopActiveSpeakingMic();
+      }
 
       document.querySelectorAll(`[data-part-block="${pIdx}"]`).forEach(block => {
         totalCount++;
@@ -3676,6 +4332,13 @@
 
         let isRight = false;
         let expectedText = '';
+
+        if (kind === 'speaking_test') {
+          const qIdx = Number(block.dataset.q);
+          const evalRes = evaluateSpeakingQuestionUI(pIdx, qIdx);
+          if (evalRes.passed) correctCount++;
+          return;
+        }
 
         if (kind === 'mcq' || kind === 'listen_choose') {
           const qIdx = Number(block.dataset.q);
@@ -3990,8 +4653,11 @@
         `).join('');
       }
 
-      if (part.type === 'matching') {
-        const rightChoices = getMatchingChoicesForPart(part);
+            if (part.type === 'speaking_test') {
+        content = renderSpeakingTestPartHtml(part, pIdx);
+      }
+
+      if (part.type === 'matching') {   const rightChoices = getMatchingChoicesForPart(part);
         content = (part.pairs || []).map((pr, rIdx) => {
           const pairKey = `${pIdx}-${rIdx}`;
           matchingSelections[pairKey] = '';
@@ -4044,6 +4710,21 @@
       const part = activeQuizParts[pIdx];
       if (!part) return;
 
+      stopActiveSpeakingMic();
+      document.querySelectorAll(`[data-part-block="${pIdx}"][data-validate-block="speaking_test"]`).forEach(block => {
+        block.classList.remove('is-correct', 'is-wrong');
+        const inp = block.querySelector('input[type="text"]');
+        if (inp) inp.value = '';
+        const qIdxVal = Number(block.dataset.q);
+        delete speakingRecordedAudio[`${pIdx}-${qIdxVal}`];
+        const poss = block.querySelector('[id^="vq-speak-possible-"]');
+        if (poss) poss.classList.add('hidden');
+        const aud = block.querySelector('[id^="vq-speak-audio-"]');
+        if (aud) { aud.innerHTML = ''; aud.classList.add('hidden'); }
+        const note = block.querySelector('.feedback-note');
+        if (note) { note.textContent = ''; note.className = 'feedback-note text-xs font-bold mt-1'; }
+      });
+
       // Hide and clear ONLY this part's score banner
       const banner = document.getElementById(`v-quiz-part-score-${pIdx}`);
       if (banner) { banner.classList.add('hidden'); banner.innerHTML = ''; }
@@ -4077,7 +4758,7 @@
 
       // Re-render ONLY #v-quiz-part-body-${pIdx} so other quiz parts & scores stay untouched
       const partBody = document.getElementById(`v-quiz-part-body-${pIdx}`);
-      if (partBody && ['mcq', 'listen_choose', 'fill_blank', 'scramble', 'true_false', 'matching'].includes(part.type)) {
+      if (partBody && ['mcq', 'listen_choose', 'fill_blank', 'scramble', 'true_false', 'matching', 'speaking_test'].includes(part.type)) {
         partBody.innerHTML = renderSingleQuizPartHtml(part, pIdx);
       }
 

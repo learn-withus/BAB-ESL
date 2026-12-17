@@ -657,10 +657,12 @@
         <span>Configure <code>LESSON_MASTER_API_URL</code> in <code>scripts/config.js</code> with your deployed LessonMaster Apps Script <code>/exec</code> URL.</span>
       </div>
 
+      <!-- STEP 1: COVER-FIRST BOOKS OVERVIEW -->
       <section id="books-grid-view" class="w-full max-w-[1720px] mx-auto px-4 sm:px-6 pb-10">
         <div id="books-cover-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5"></div>
       </section>
 
+      <!-- STEP 2: LESSON TAB EDITOR (SHOWN WHEN EDIT IS CLICKED) -->
       <main id="lesson-editor-view" class="ref-workspace-wrap hidden">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3 bg-white border border-slate-200 rounded-xl px-4 py-2.5">
           <div class="flex flex-wrap items-center gap-2">
@@ -716,6 +718,7 @@
     </div>
   </div>
 
+  <!-- Create / Edit Section Content Modal -->
   <dialog id="content-editor-modal" class="modal">
     <div class="modal-box max-w-5xl rounded-2xl p-6 space-y-4 max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
@@ -800,6 +803,7 @@
         <div id="resource-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
       </div>
 
+      <!-- QUIZ_PRACTICE Visual Preset Builder -->
       <div id="modal-quiz-builder-box" class="hidden rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-4">
         <div id="quiz-presets-sticky-bar" class="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-200">
           <div>
@@ -812,6 +816,7 @@
             <button type="button" class="btn btn-xs bg-amber-600 hover:bg-amber-700 text-white border-0" onclick="addQuizPresetPart('fill_blank')">+ Fill in the Blank</button>
             <button type="button" class="btn btn-xs bg-purple-600 hover:bg-purple-700 text-white border-0" onclick="addQuizPresetPart('scramble')">+ Scramble Letters</button>
             <button type="button" class="btn btn-xs bg-sky-600 hover:bg-sky-700 text-white border-0" onclick="addQuizPresetPart('matching')">+ Connecting Dots</button>
+            <button type="button" class="btn btn-xs bg-teal-600 hover:bg-teal-700 text-white border-0" onclick="addQuizPresetPart('listen_choose')">+ Listen &amp; Choose</button>
           </div>
         </div>
         <div id="quiz-builder-parts-list" class="space-y-4"></div>
@@ -827,6 +832,7 @@
     
   </dialog>
 
+  <!-- Tools Modal -->
   <dialog id="tools-modal" class="modal">
     <div class="modal-box max-w-4xl rounded-2xl p-6 space-y-5 max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-200 pb-3">
@@ -894,6 +900,7 @@
     
   </dialog>
 
+  <!-- Create Book Modal -->
   <dialog id="create-book-modal" class="modal">
     <div class="modal-box max-w-lg rounded-2xl space-y-3">
       <div class="flex items-center justify-between border-b border-slate-200 pb-2">
@@ -1560,6 +1567,22 @@
             { left: 'Item 1', right: 'Match A' },
             { left: 'Item 2', right: 'Match B' }
           ]
+        },
+        listen_choose: {
+          type: 'listen_choose',
+          title: `Part ${roman}: Listen and choose the best question from the choices provided.`,
+          questions: [
+            {
+              prompt: '[A]: __________ [B]: I think the chocolate flavor is the best.',
+              options: [
+                'Which ice cream flavor do you like best?',
+                'Where is the nearest bus stop?',
+                'What time does the movie start?',
+                'How much is a bottle of water?'
+              ],
+              answerIndex: 0
+            }
+          ]
         }
       };
       if (templates[type]) {
@@ -1584,6 +1607,7 @@
       const part = editorQuizParts[pIdx];
       if (!part) return;
       if (part.type === 'mcq') part.questions.push({ prompt: '', options: ['', '', '', ''], answerIndex: 0 });
+      if (part.type === 'listen_choose') part.questions.push({ prompt: '', options: ['', '', '', ''], answerIndex: 0 });
       if (part.type === 'true_false') part.items.push({ statement: '', answer: true });
       if (part.type === 'fill_blank') part.items.push({ prompt: '', answer: '' });
       if (part.type === 'scramble') part.items.push({ answer: '', hint: '', scrambled: [] });
@@ -1597,7 +1621,7 @@
     function removeQuizSubItem(pIdx, idx) {
       const part = editorQuizParts[pIdx];
       if (!part) return;
-      if (part.type === 'mcq') part.questions.splice(idx, 1);
+      if (part.type === 'mcq' || part.type === 'listen_choose') part.questions.splice(idx, 1);
       else if (part.type === 'matching') {
         part.pairs.splice(idx, 1);
         part.choices = part.pairs.map(p => p.right).filter(Boolean);
@@ -1641,7 +1665,8 @@
         true_false: 'True / False',
         fill_blank: 'Fill in the Blank',
         scramble: 'Scramble Letters',
-        matching: 'Connecting Dots'
+        matching: 'Connecting Dots',
+        listen_choose: 'Listen & Choose (Audio)'
       };
 
       host.innerHTML = editorQuizParts.map((part, pIdx) => {
@@ -1664,6 +1689,33 @@
                     <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
                       <input type="radio" name="qb-mcq-${pIdx}-${qIdx}" class="radio radio-primary radio-xs" ${Number(q.answerIndex) === oIdx ? 'checked' : ''} onchange="editorQuizParts[${pIdx}].questions[${qIdx}].answerIndex = ${oIdx}">
                       <input class="text-xs w-full outline-none" placeholder="Option ${oIdx + 1}" value="${LessonAPI.escapeHtml(opt)}" oninput="editorQuizParts[${pIdx}].questions[${qIdx}].options[${oIdx}] = this.value">
+                      ${opts.length > 2 ? `<button type="button" class="btn btn-ghost btn-xs px-1 text-rose-500 hover:text-rose-700" title="Delete choice" onclick="removeMcqChoice(${pIdx}, ${qIdx}, ${oIdx})">🗑</button>` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        if (part.type === 'listen_choose') {
+          bodyHtml = (part.questions || []).map((q, qIdx) => {
+            const opts = Array.isArray(q.options) && q.options.length ? q.options : ['', '', '', ''];
+            q.options = opts;
+            return `
+              <div class="rounded-lg border border-teal-200 bg-teal-50/40 p-3 space-y-2.5">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-extrabold text-teal-700">${qIdx + 1}.</span>
+                  <input class="input input-bordered input-xs flex-1 bg-white" placeholder="Prompt e.g. [A]: __________ [B]: I think the chocolate flavor is the best." value="${LessonAPI.escapeHtml(q.prompt)}" oninput="editorQuizParts[${pIdx}].questions[${qIdx}].prompt = this.value">
+                  <button type="button" class="btn btn-xs btn-outline border-teal-600 text-teal-700" onclick="addMcqChoice(${pIdx}, ${qIdx})">+ Choice</button>
+                  <button type="button" class="btn btn-ghost btn-xs text-error" title="Delete question" onclick="removeQuizSubItem(${pIdx}, ${qIdx})">✕</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pl-5">
+                  ${opts.map((opt, oIdx) => `
+                    <div class="flex items-center gap-1.5 bg-white border border-teal-200 rounded-lg px-2.5 py-1.5">
+                      <input type="radio" name="qb-lc-${pIdx}-${qIdx}" class="radio radio-accent radio-xs" ${Number(q.answerIndex) === oIdx ? 'checked' : ''} onchange="editorQuizParts[${pIdx}].questions[${qIdx}].answerIndex = ${oIdx}">
+                      <i class="fa-solid fa-volume-high text-[11px] text-teal-600 shrink-0" title="Spoken via realistic voice in Book View"></i>
+                      <input class="text-xs w-full outline-none" placeholder="Type audio text for Choice ${oIdx + 1}" value="${LessonAPI.escapeHtml(opt)}" oninput="editorQuizParts[${pIdx}].questions[${qIdx}].options[${oIdx}] = this.value">
                       ${opts.length > 2 ? `<button type="button" class="btn btn-ghost btn-xs px-1 text-rose-500 hover:text-rose-700" title="Delete choice" onclick="removeMcqChoice(${pIdx}, ${qIdx}, ${oIdx})">🗑</button>` : ''}
                     </div>
                   `).join('')}
@@ -1970,6 +2022,7 @@
       const container = document.createElement('div');
       container.innerHTML = String(htmlStr || '');
 
+      // Normalize <br> line breaks inside paragraphs/divs into individual lines so each speaker turn is clean
       container.querySelectorAll('p, div, li').forEach(block => {
         if (block.querySelector('p, div, li, iframe, video, img')) return;
         const rawHtml = block.innerHTML || '';
